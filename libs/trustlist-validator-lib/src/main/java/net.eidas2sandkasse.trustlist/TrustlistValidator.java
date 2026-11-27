@@ -1,46 +1,54 @@
 package net.eidas2sandkasse.trustlist;
 
+import net.eidas2sandkasse.trustlist.etsi.Etsi602Client;
 
 import java.net.URI;
+import java.security.PublicKey;
 import java.security.cert.X509Certificate;
-
+import java.util.List;
+import java.util.Objects;
 
 /**
- * Validates a certificate against a trustlist. It is valid if the certificate is on the trustlist or
- * chains to one on the trustlist.
+ * Validates certificates against a signed ETSI 119 602 PID providers list.
  */
+public class TrustlistValidator implements AutoCloseable {
 
-public class TrustlistValidator {
+    private final Etsi602Client client;
 
-
-
-    public TrustlistValidator() {
-        this(TrustlistValidatorConfig.defaults());
+    public TrustlistValidator(PublicKey trustedListSigningKey) {
+        this(trustedListSigningKey, TrustlistValidatorConfig.defaults());
     }
 
-    public TrustlistValidator(TrustlistValidatorConfig config) {
+    public TrustlistValidator(PublicKey trustedListSigningKey, TrustlistValidatorConfig config) {
+        Objects.requireNonNull(trustedListSigningKey, "Trusted list signing key is required");
+        Objects.requireNonNull(config, "Configuration is required");
+        this.client = new Etsi602Client(trustedListSigningKey, config);
     }
 
-    /**
-     * Validates that the certificate is on a given trustlist or chains to one on that trustlist.
-     *
-     * @throws TrustlistException if something could not be determined (parsing error, network error, etc.)
-     */
     public boolean validate(URI uri, X509Certificate certificate) {
-        return checkTrustlist(uri, certificate);
+        return validate(uri, List.of(Objects.requireNonNull(certificate, "Certificate is required")));
     }
 
     /**
-     * Checks the trustlist for the certificate or its chain.
-     *
-     * @return true if the certificate is on the trustlist or chains to one on the trustlist, false otherwise
+     * The chain must start with the leaf certificate and contain any intermediate certificates.
+     * @throws TrustlistException when the list cannot be loaded or verified
      */
-    private boolean checkTrustlist(URI uri, X509Certificate certificate) {
-        try {
-//            TODO: Implementation logic.
-            return true; // Placeholder return value
-        } catch (Exception e) {
-            throw new TrustlistException("Could not find out trustlist status ", e);
+    public boolean validate(URI uri, List<X509Certificate> chain) {
+        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
+            throw new IllegalArgumentException("Trust list URI must be an absolute HTTPS URI");
         }
+        if (chain == null || chain.isEmpty() || chain.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("A non-empty certificate chain is required");
+        }
+        try {
+            return client.validate(uri.toString(), List.copyOf(chain));
+        } catch (Exception e) {
+            throw new TrustlistException("Could not validate certificate against trust list", e);
+        }
+    }
+
+    @Override
+    public void close() {
+        client.close();
     }
 }
