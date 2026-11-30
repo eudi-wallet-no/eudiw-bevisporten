@@ -11,10 +11,13 @@ import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import com.nimbusds.jose.util.Base64URL;
+import com.nimbusds.jose.util.X509CertUtils;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.nimbusds.oauth2.sdk.dpop.DPoPProofFactory;
 import com.nimbusds.oauth2.sdk.dpop.DefaultDPoPProofFactory;
+import net.eidas2sandkasse.tsl.StatusListFormat;
+import net.eidas2sandkasse.tsl.TokenStatus;
 import net.eidas2sandkasse.tsl.TokenStatusListValidator;
 import no.idporten.eudiw.oauth2.server.cache.SimpleOpenIDConnectCache;
 import no.idporten.eudiw.oauth2.server.client.ClientMetadata;
@@ -27,6 +30,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 
 import java.net.URI;
+import java.security.cert.X509Certificate;
 import java.text.ParseException;
 import java.util.*;
 
@@ -170,10 +174,21 @@ public class TestUtils {
     public static TokenStatusListValidator validTokenStatusListValidator() {
         return new TokenStatusListValidator() {
             @Override
-            public boolean validate(URI uri, long index) {
-                return true;
+            public TokenStatus resolve(URI uri, long index) {
+                return tokenStatus(0, statusListSignerCertificate());
             }
         };
+    }
+
+    /**
+     * Certificate for status lists signed by the wallet provider.
+     */
+    public static X509Certificate statusListSignerCertificate() {
+        return X509CertUtils.parse(Base64.getDecoder().decode("MIIBJjCBzKADAgECAgYBnhtoXDQwCgYIKoZIzj0EAwIwGjEYMBYGA1UEAwwPY2xpZW50LWF0dGVzdGVyMB4XDTI2MDUxMjA4NTgwNFoXDTI3MDMwODA4NTgwNFowGjEYMBYGA1UEAwwPY2xpZW50LWF0dGVzdGVyMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEHYcDXOZC5/+HkTQbLNchOVzURImyNIjBCxPxJ/bDq1dMtej4zvyx9DWRrfFDSJ+hLUWUlsLcy8cHgCa3eCOhlTAKBggqhkjOPQQDAgNJADBGAiEAgGImI4eYd52Qqq6Q4aa/H3sk3Jqj7hRKocmYLJ1IEUsCIQDL4qJBw6JHFnBX1vEDbxmWuR4inapgOcsv4WtP+YKpJA=="));
+    }
+
+    public static TokenStatus tokenStatus(int status, X509Certificate signerCertificate) {
+        return new TokenStatus(status, StatusListFormat.JWT, signerCertificate);
     }
 
     public static URI defaultClientStatusListUri() {
