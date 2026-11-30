@@ -12,6 +12,8 @@
         <kotlin.version>2.4.21</kotlin.version>
         <etsi.version>0.5.0-alpha.1</etsi.version>
         <ktor.version>3.6.0</ktor.version>
+        <bouncycastle.bcprov.version>1.85</bouncycastle.bcprov.version>
+        <bouncycastle.bcpkix.version>1.85</bouncycastle.bcpkix.version>
     </properties>
 
     <dependencies>
@@ -51,13 +53,13 @@
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcpkix-jdk18on</artifactId>
-            <version>1.85</version>
+            <version>${bouncycastle.bcpkix.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcprov-jdk18on</artifactId>
-            <version>1.85</version>
+            <version>${bouncycastle.bcprov.version}</version>
         </dependency>
     </dependencies>
 
