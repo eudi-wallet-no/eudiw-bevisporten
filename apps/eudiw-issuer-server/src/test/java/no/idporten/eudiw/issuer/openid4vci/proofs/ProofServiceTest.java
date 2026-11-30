@@ -38,6 +38,8 @@ import java.util.Map;
 
 import static no.idporten.eudiw.issuer.TestData.junitCredentialConfiguration;
 import static no.idporten.eudiw.issuer.TestData.junitIssuerTenant;
+import static no.idporten.eudiw.issuer.TestData.statusListSignerCertificate;
+import static no.idporten.eudiw.issuer.TestData.tokenStatus;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -98,7 +100,7 @@ public class ProofServiceTest {
        assertEquals(1, attestedKeys.keys().size());
        assertFalse(attestedKeys.isAttested());
        assertNull(attestedKeys.keyAttestation());
-       verify(tokenStatusListValidator, never()).validate(any(), anyLong());
+       verify(tokenStatusListValidator, never()).resolve(any(), anyLong());
     }
 
     @Test
@@ -247,26 +249,26 @@ public class ProofServiceTest {
     @Test
     void shouldRejectKeyAttestationWithoutKeyStorageStatus() throws Exception {
         assertRejected(createKeyAttestationProof(null), "Invalid key attestation.  Missing status list reference.");
-        verify(tokenStatusListValidator, never()).validate(any(), anyLong());
+        verify(tokenStatusListValidator, never()).resolve(any(), anyLong());
     }
 
     @Test
     void shouldRejectKeyAttestationWithoutTokenStatusListReferenceReference() throws Exception {
         String jwtProof = createKeyAttestationProof(Map.of("exp", KEY_STORAGE_STATUS.exp().getTime() / 1000));
         assertRejected(jwtProof, "Invalid key attestation.  Missing status list reference.");
-        verify(tokenStatusListValidator, never()).validate(any(), anyLong());
+        verify(tokenStatusListValidator, never()).resolve(any(), anyLong());
     }
 
     @Test
     void shouldRejectRevokedKeyAttestation() throws Exception {
-        when(tokenStatusListValidator.validate(KEY_STORAGE_STATUS.statusList().uri(), KEY_STORAGE_STATUS.statusList().index()))
-                .thenReturn(false);
+        when(tokenStatusListValidator.resolve(KEY_STORAGE_STATUS.statusList().uri(), KEY_STORAGE_STATUS.statusList().index()))
+                .thenReturn(tokenStatus(1, statusListSignerCertificate()));
         assertRejected(createKeyAttestationProof(), "Invalid key attestation.  Key attestation is revoked.");
     }
 
     @Test
     void shouldRejectKeyAttestationWhenTokenStatusListReferenceCannotBeChecked() throws Exception {
-        when(tokenStatusListValidator.validate(KEY_STORAGE_STATUS.statusList().uri(), KEY_STORAGE_STATUS.statusList().index()))
+        when(tokenStatusListValidator.resolve(KEY_STORAGE_STATUS.statusList().uri(), KEY_STORAGE_STATUS.statusList().index()))
                 .thenThrow(new IllegalStateException("status list unavailable"));
         assertRejected(createKeyAttestationProof(), "Invalid key attestation.  Unable to check status list.");
     }
@@ -287,12 +289,12 @@ public class ProofServiceTest {
         BindingKeys bindingKeys = proofService.validateProofs(junitIssuerTenant(), junitCredentialConfiguration(), proofs);
 
         assertEquals(2, bindingKeys.keys().size());
-        verify(tokenStatusListValidator).validate(KEY_STORAGE_STATUS.statusList().uri(), KEY_STORAGE_STATUS.statusList().index());
+        verify(tokenStatusListValidator).resolve(KEY_STORAGE_STATUS.statusList().uri(), KEY_STORAGE_STATUS.statusList().index());
     }
 
     private void givenKeyStorageStatusIsValid() {
-        when(tokenStatusListValidator.validate(KEY_STORAGE_STATUS.statusList().uri(), KEY_STORAGE_STATUS.statusList().index()))
-                .thenReturn(true);
+        when(tokenStatusListValidator.resolve(KEY_STORAGE_STATUS.statusList().uri(), KEY_STORAGE_STATUS.statusList().index()))
+                .thenReturn(tokenStatus(0, statusListSignerCertificate()));
     }
 
     private void assertRejected(String jwtProof, String expectedErrorDescription) {

@@ -98,7 +98,7 @@ public class ProofService {
     private void validateStatus(StatusList statusList) {
         boolean valid;
         try {
-            valid = tokenStatusListValidator.validate(statusList.uri(), statusList.index());
+            valid = tokenStatusListValidator.resolve(statusList.uri(), statusList.index()).isValid();
         } catch (Exception e) {
             throw new InvalidProof("Invalid key attestation.  Unable to check status list.", e);
         }
