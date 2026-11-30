@@ -47,6 +47,15 @@ public class TrustlistValidator implements AutoCloseable {
         }
     }
 
+    public boolean validateSeveralTrustlists(List<URI> uris, X509Certificate certificate) {
+        for (URI uri : uris) {
+            if (validate(uri, certificate)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Override
     public void close() {
         client.close();
