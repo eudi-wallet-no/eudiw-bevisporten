@@ -89,32 +89,33 @@ public class TrustlistService {
     }
 
     protected boolean checkJson602(URI uri, X509Certificate cert) {
-        log.info("Checking certificate against 119602 JSON trustlist at {}", uri);
-        LoTEJson lote = jsonListMapping(fetchTrustlist(uri));
-        List<TrustedEntity> trustedEntities = lote.lote().trustedEntitiesList();
-        if (trustedEntities == null || trustedEntities.isEmpty()) {
-            log.warn("No trusted entities on 119602 JSON trustlist at {}; continuing without a certificate match", uri);
-            return false;
-        }
-        boolean allActive = trustedEntities.stream().allMatch(TrustedEntity::noneContainServiceStatus);
-        for (TrustedEntity trustedEntity : trustedEntities) {
-            for (TrustedEntityService service : trustedEntity.trustedEntityServices()) {
-                for (X509Certificate individual : service.serviceInformation().serviceDigitalIdentity().certListFromStringsToCerts()) {
-                    if (isCertificateTrusted(cert, individual)) {
-                        if (allActive || service.serviceInformation().serviceStatus() != null) {
-                            log.info("Certificate found and validated OK against 119602 JSON trustlist at {} for service {}", uri, find602ServiceName(service.serviceInformation()));
-                            return true;
-                        } else {
-                            throw new VerificationException(ErrorCode.INVALID_REQUEST, "Service " +
-                                    find602ServiceName(service.serviceInformation()) +
-                                    "  is set to inactive on trustlist," +
-                                    "or is missing status field ");
-                        }
-                    }
-                }
-            }
-        }
-        return false;
+        return trustlistValidator.validateSeveralTrustlists(List.of(uri), cert);
+//        log.info("Checking certificate against 119602 JSON trustlist at {}", uri);
+//        LoTEJson lote = jsonListMapping(fetchTrustlist(uri));
+//        List<TrustedEntity> trustedEntities = lote.lote().trustedEntitiesList();
+//        if (trustedEntities == null || trustedEntities.isEmpty()) {
+//            log.warn("No trusted entities on 119602 JSON trustlist at {}; continuing without a certificate match", uri);
+//            return false;
+//        }
+//        boolean allActive = trustedEntities.stream().allMatch(TrustedEntity::noneContainServiceStatus);
+//        for (TrustedEntity trustedEntity : trustedEntities) {
+//            for (TrustedEntityService service : trustedEntity.trustedEntityServices()) {
+//                for (X509Certificate individual : service.serviceInformation().serviceDigitalIdentity().certListFromStringsToCerts()) {
+//                    if (isCertificateTrusted(cert, individual)) {
+//                        if (allActive || service.serviceInformation().serviceStatus() != null) {
+//                            log.info("Certificate found and validated OK against 119602 JSON trustlist at {} for service {}", uri, find602ServiceName(service.serviceInformation()));
+//                            return true;
+//                        } else {
+//                            throw new VerificationException(ErrorCode.INVALID_REQUEST, "Service " +
+//                                    find602ServiceName(service.serviceInformation()) +
+//                                    "  is set to inactive on trustlist," +
+//                                    "or is missing status field ");
+//                        }
+//                    }
+//                }
+//            }
+//        }
+//        return false;
     }
 
     private static String find602ServiceName(ServiceInformation serviceInformation) {
@@ -209,11 +210,9 @@ public class TrustlistService {
 
     public LoTEJson jsonListMapping(String trustlist) {
         try {
-            trustlistValidator.(listOfTrustlists().stream().map(TrustlistReference::uri).toList(), trustlistValidatorConfig);
-            // TODO: Legg inn tillitsliste greie her!!
-//            JWSObject jwt = JWSObject.parse(trustlist);
-//            ObjectMapper objectMapper = new JsonMapper();
-//            return objectMapper.readValue(jwt.getPayload().toString(), LoTEJson.class);
+            JWSObject jwt = JWSObject.parse(trustlist);
+            ObjectMapper objectMapper = new JsonMapper();
+            return objectMapper.readValue(jwt.getPayload().toString(), LoTEJson.class);
         } catch (Exception e) {
             throw new VerificationException(ErrorCode.INVALID_REQUEST, "Cannot parse ETSI TS 119 602 trustlist", e);
         }
