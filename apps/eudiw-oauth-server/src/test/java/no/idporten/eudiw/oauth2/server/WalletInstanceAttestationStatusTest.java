@@ -72,7 +72,7 @@ class WalletInstanceAttestationStatusTest {
     @Test
     @DisplayName("then a revoked wallet instance is rejected also when wallet instance attestation is optional")
     void testRevokedStatusRejectedWhenOptional() throws Exception {
-        when(tokenStatusListValidator.validate(any(), anyLong())).thenReturn(false);
+        when(tokenStatusListValidator.resolve(any(), anyLong())).thenReturn(TestUtils.tokenStatus(1, TestUtils.statusListSignerCertificate()));
         OpenID4VCIAuthorizationServer optionalServer = walletInstanceAttestationOptionalServer();
         SignedJWT wia = wia(TestUtils.defaultClientStatus());
         OAuth2Exception e = assertThrows(OAuth2Exception.class, () -> optionalServer.validateWalletInstanceAttestationStatus(wia));
@@ -82,15 +82,15 @@ class WalletInstanceAttestationStatusTest {
     @Test
     @DisplayName("then a wallet instance with valid status in client_status is accepted")
     void testValidStatus() throws Exception {
-        when(tokenStatusListValidator.validate(any(), anyLong())).thenReturn(true);
+        when(tokenStatusListValidator.resolve(any(), anyLong())).thenReturn(TestUtils.tokenStatus(0, TestUtils.statusListSignerCertificate()));
         authorizationServer.validateWalletInstanceAttestationStatus(wia(TestUtils.defaultClientStatus()));
-        verify(tokenStatusListValidator).validate(TestUtils.defaultClientStatusListUri(), TestUtils.defaultClientStatusListIdx());
+        verify(tokenStatusListValidator).resolve(TestUtils.defaultClientStatusListUri(), TestUtils.defaultClientStatusListIdx());
     }
 
     @Test
     @DisplayName("then a revoked wallet instance raises an OAuth2 error with code invalid_client_attestation")
     void testRevokedStatus() throws Exception {
-        when(tokenStatusListValidator.validate(any(), anyLong())).thenReturn(false);
+        when(tokenStatusListValidator.resolve(any(), anyLong())).thenReturn(TestUtils.tokenStatus(1, TestUtils.statusListSignerCertificate()));
         SignedJWT wia = wia(TestUtils.defaultClientStatus());
         OAuth2Exception e = assertThrows(OAuth2Exception.class, () -> authorizationServer.validateWalletInstanceAttestationStatus(wia));
         assertAll(
@@ -152,7 +152,7 @@ class WalletInstanceAttestationStatusTest {
     @Test
     @DisplayName("then a client_status rejected by the status list validator raises an OAuth2 error with code invalid_client_attestation")
     void testStatusListReferenceRejected() throws Exception {
-        when(tokenStatusListValidator.validate(any(), anyLong())).thenThrow(new IllegalArgumentException("Status list uri must be https"));
+        when(tokenStatusListValidator.resolve(any(), anyLong())).thenThrow(new IllegalArgumentException("Status list uri must be https"));
         SignedJWT wia = wia(TestUtils.defaultClientStatus());
         OAuth2Exception e = assertThrows(OAuth2Exception.class, () -> authorizationServer.validateWalletInstanceAttestationStatus(wia));
         assertAll(
@@ -164,7 +164,7 @@ class WalletInstanceAttestationStatusTest {
     @Test
     @DisplayName("then an unavailable status list raises an OAuth2 error with code temporarily_unavailable")
     void testStatusListUnavailable() throws Exception {
-        when(tokenStatusListValidator.validate(any(), anyLong())).thenThrow(new TokenStatusListException("Could not resolve token status list status", null));
+        when(tokenStatusListValidator.resolve(any(), anyLong())).thenThrow(new TokenStatusListException("Could not resolve token status list status", null));
         SignedJWT wia = wia(TestUtils.defaultClientStatus());
         OAuth2Exception e = assertThrows(OAuth2Exception.class, () -> authorizationServer.validateWalletInstanceAttestationStatus(wia));
         assertAll(
@@ -176,7 +176,7 @@ class WalletInstanceAttestationStatusTest {
     @Test
     @DisplayName("then client authentication with attestation checks client_status")
     void testClientAuthenticationChecksClientStatus() throws Exception {
-        when(tokenStatusListValidator.validate(any(), anyLong())).thenReturn(false);
+        when(tokenStatusListValidator.resolve(any(), anyLong())).thenReturn(TestUtils.tokenStatus(1, TestUtils.statusListSignerCertificate()));
         SignedJWT wia = wia(TestUtils.defaultClientStatus());
         OAuth2Exception e = assertThrows(OAuth2Exception.class, () -> authorizationServer.validateClientAttestation(wia));
         assertTrue(e.errorDescription().contains("Wallet instance is revoked"));
