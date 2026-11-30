@@ -110,7 +110,7 @@ class Etsi602ClientTest {
     @Test
     @DisplayName("When the at PID issuer is trusted, then trust is expected")
     fun validatesAtPid() {
-        val lote = requireNotNull(javaClass.getResourceAsStream("/launchpadLote.txt"))
+        val lote = requireNotNull(javaClass.getResourceAsStream("/launchpadLote.jwt"))
             .bufferedReader()
             .use { it.readText().trim() }
 
