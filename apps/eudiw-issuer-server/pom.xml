@@ -42,7 +42,7 @@
         <idporten-log-audit.version>4.0.6</idporten-log-audit.version>
         <idporten-lib-keystore-spring-boot-4.version>3.0.0</idporten-lib-keystore-spring-boot-4.version>
         <netty.version>4.2.15.Final</netty.version>
-        <token-status-list-validator-lib.version>0.0.3</token-status-list-validator-lib.version>
+        <token-status-list-validator-lib.version>0.0.4</token-status-list-validator-lib.version>
     </properties>
 
     <dependencies>
