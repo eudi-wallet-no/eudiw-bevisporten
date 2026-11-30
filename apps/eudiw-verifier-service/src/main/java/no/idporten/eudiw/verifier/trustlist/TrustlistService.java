@@ -5,6 +5,8 @@ import com.fasterxml.jackson.dataformat.xml.deser.FromXmlParser;
 import com.nimbusds.jose.JWSObject;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import net.eidas2sandkasse.trustlist.TrustlistValidator;
+import net.eidas2sandkasse.trustlist.TrustlistValidatorConfig;
 import no.idporten.eudiw.verifier.ErrorCode;
 import no.idporten.eudiw.verifier.VerificationException;
 import no.idporten.eudiw.verifier.openid4vp.validation.ValidationStatus;
@@ -45,9 +47,14 @@ public class TrustlistService {
 
     private final TrustlistsProperties trustlistsProperties;
 
-    public TrustlistService(@Qualifier("trustlist") RestClient trustlistRestclient, TrustlistsProperties trustlistsProperties) {
+    private final TrustlistValidator trustlistValidator;
+
+    private final TrustlistValidatorConfig trustlistValidatorConfig = TrustlistValidatorConfig.defaults();
+
+    public TrustlistService(@Qualifier("trustlist") RestClient trustlistRestclient, TrustlistsProperties trustlistsProperties, TrustlistValidator trustlistValidator) {
         this.trustlistRestclient = trustlistRestclient;
         this.trustlistsProperties = trustlistsProperties;
+        this.trustlistValidator = new TrustlistValidator(trustlistValidatorConfig);
     }
 
     private String fetchTrustlist(URI uri) {
@@ -202,9 +209,11 @@ public class TrustlistService {
 
     public LoTEJson jsonListMapping(String trustlist) {
         try {
-            JWSObject jwt = JWSObject.parse(trustlist);
-            ObjectMapper objectMapper = new JsonMapper();
-            return objectMapper.readValue(jwt.getPayload().toString(), LoTEJson.class);
+            trustlistValidator.(listOfTrustlists().stream().map(TrustlistReference::uri).toList(), trustlistValidatorConfig);
+            // TODO: Legg inn tillitsliste greie her!!
+//            JWSObject jwt = JWSObject.parse(trustlist);
+//            ObjectMapper objectMapper = new JsonMapper();
+//            return objectMapper.readValue(jwt.getPayload().toString(), LoTEJson.class);
         } catch (Exception e) {
             throw new VerificationException(ErrorCode.INVALID_REQUEST, "Cannot parse ETSI TS 119 602 trustlist", e);
         }
