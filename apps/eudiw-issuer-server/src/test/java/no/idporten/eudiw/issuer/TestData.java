@@ -6,10 +6,13 @@ import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.ECDSASigner;
 import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
+import com.nimbusds.jose.util.X509CertUtils;
 import com.nimbusds.jwt.JWT;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.PlainJWT;
 import com.nimbusds.jwt.SignedJWT;
+import net.eidas2sandkasse.tsl.StatusListFormat;
+import net.eidas2sandkasse.tsl.TokenStatus;
 import no.idporten.eudiw.issuer.config.ClasspathCredentialConfigurationSource;
 import no.idporten.eudiw.issuer.config.CredentialConfigurationSource;
 import no.idporten.eudiw.issuer.config.CredentialIssuerTenant;
@@ -24,6 +27,8 @@ import no.idporten.eudiw.issuer.openid4vci.metadata.Display;
 import no.idporten.eudiw.issuer.openid4vci.proofs.BindingKeys;
 
 import java.net.URI;
+import java.security.cert.X509Certificate;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
@@ -142,6 +147,17 @@ public class TestData {
         } catch (JOSEException e) {
             throw new IllegalStateException("Failed to create signed JWT", e);
         }
+    }
+
+    /**
+     * Certificate for status lists signed by the wallet provider.
+     */
+    public static X509Certificate statusListSignerCertificate() {
+        return X509CertUtils.parse(Base64.getDecoder().decode("MIIBJjCBzKADAgECAgYBnhtoXDQwCgYIKoZIzj0EAwIwGjEYMBYGA1UEAwwPY2xpZW50LWF0dGVzdGVyMB4XDTI2MDUxMjA4NTgwNFoXDTI3MDMwODA4NTgwNFowGjEYMBYGA1UEAwwPY2xpZW50LWF0dGVzdGVyMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEHYcDXOZC5/+HkTQbLNchOVzURImyNIjBCxPxJ/bDq1dMtej4zvyx9DWRrfFDSJ+hLUWUlsLcy8cHgCa3eCOhlTAKBggqhkjOPQQDAgNJADBGAiEAgGImI4eYd52Qqq6Q4aa/H3sk3Jqj7hRKocmYLJ1IEUsCIQDL4qJBw6JHFnBX1vEDbxmWuR4inapgOcsv4WtP+YKpJA=="));
+    }
+
+    public static TokenStatus tokenStatus(int status, X509Certificate signerCertificate) {
+        return new TokenStatus(status, StatusListFormat.JWT, signerCertificate);
     }
 
 }
