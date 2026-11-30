@@ -35,10 +35,10 @@ public class TrustlistValidator implements AutoCloseable {
      */
     protected boolean validate(URI uri, List<X509Certificate> chain) {
         if (uri == null || !"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
-            throw new TrustlistException("Trust list URI must be an absolute HTTPS URI", null);
+            throw new TrustlistException("Trust list URI must be an absolute HTTPS URI");
         }
         if (chain == null || chain.isEmpty() || chain.stream().anyMatch(Objects::isNull)) {
-            throw new TrustlistException("A non-empty certificate chain is required", null);
+            throw new TrustlistException("A non-empty certificate chain is required");
         }
         try {
             return client.validate(uri.toString(), List.copyOf(chain));

@@ -23,9 +23,8 @@ class TrustlistValidatorTest {
     void rejectsInvalidInputs() throws Exception {
         var key = KeyPairGenerator.getInstance("RSA").generateKeyPair().getPublic();
         try (var validator = new TrustlistValidator(key)) {
-            assertThrows(IllegalArgumentException.class, () -> validator.validate(URI.create("http://example.test"), List.of()));
-            assertThrows(IllegalArgumentException.class, () -> validator.validate(URI.create("https://example.test"), List.of()));
+            assertThrows(TrustlistException.class, () -> validator.validate(URI.create("http://example.test"), List.of()));
+            assertThrows(TrustlistException.class, () -> validator.validate(URI.create("https://example.test"), List.of()));
         }
     }
-
 }
