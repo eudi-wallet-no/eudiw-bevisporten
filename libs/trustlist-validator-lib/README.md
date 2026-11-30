@@ -12,7 +12,7 @@ for lists with different signers.
 
 ```java
 PublicKey listSigningKey = /* load the trusted public key from configuration */;
-URI listUri = URI.create("https://example.org/pid.jws");
+URI listUri = URI.create("https://tillitsliste.test.eidas2sandkasse.net/no_eidas2sandkasse_test_pid");
 
 try (TrustlistValidator validator = new TrustlistValidator(listSigningKey)) {
     boolean trusted = validator.validate(listUri, certificate);
