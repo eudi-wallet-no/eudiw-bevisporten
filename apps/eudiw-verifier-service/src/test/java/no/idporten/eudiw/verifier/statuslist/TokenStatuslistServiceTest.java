@@ -11,6 +11,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.net.URI;
 
+import static no.idporten.eudiw.verifier.testdata.TokenStatusTestdata.statusListSignerCertificate;
+import static no.idporten.eudiw.verifier.testdata.TokenStatusTestdata.tokenStatus;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -30,10 +32,10 @@ class TokenStatuslistServiceTest {
     void testValidStatusLookup() {
         URI uri = URI.create("https://status.eidas2sandkasse.dev/1");
         int idx = 1337;
-        when(tokenStatusListValidator.validate(uri, idx)).thenReturn(true);
+        when(tokenStatusListValidator.resolve(uri, idx)).thenReturn(tokenStatus(0, statusListSignerCertificate()));
         ValidationStatus validationStatus = service.lookupStatusFromTokenStatuslist(uri, idx);
         assertEquals(ValidationStatus.VALID, validationStatus);
-        verify(tokenStatusListValidator).validate(uri, idx);
+        verify(tokenStatusListValidator).resolve(uri, idx);
     }
 
     @DisplayName("then the uri and index is passed to the validator and a negative result is handled")
@@ -41,9 +43,10 @@ class TokenStatuslistServiceTest {
     void testRevokedStatusLookup() {
         URI uri = URI.create("https://status.eidas2sandkasse.dev/1");
         int idx = 1337;
+        when(tokenStatusListValidator.resolve(uri, idx)).thenReturn(tokenStatus(1, statusListSignerCertificate()));
         ValidationStatus validationStatus = service.lookupStatusFromTokenStatuslist(uri, idx);
         assertEquals(ValidationStatus.INVALID, validationStatus);
-        verify(tokenStatusListValidator).validate(uri, idx);
+        verify(tokenStatusListValidator).resolve(uri, idx);
     }
 
 }
