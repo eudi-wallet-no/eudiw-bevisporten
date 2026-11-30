@@ -107,6 +107,60 @@ class Etsi602ClientTest {
         }
     }
 
+    @Test
+    @DisplayName("When the at PID issuer is trusted, then trust is expected")
+    fun validatesAtPid() {
+        val lote = requireNotNull(javaClass.getResourceAsStream("/lote.txt"))
+            .bufferedReader()
+            .use { it.readText().trim() }
+
+        val certificateFactory = java.security.cert.CertificateFactory.getInstance("X.509")
+
+        fun readCertificate(resource: String): java.security.cert.X509Certificate =
+            requireNotNull(javaClass.getResourceAsStream(resource)) {
+                "Missing test resource: $resource"
+            }.use {
+                certificateFactory.generateCertificate(it) as java.security.cert.X509Certificate
+            }
+
+        val pidCertificate = readCertificate("/at-pid.pem")
+        val listSigningKey = readCertificate("/lote-signing-cert.pem").publicKey
+        val payload = JWSObject.parse(lote).payload.toString()
+        val encodedCert = Base64.getEncoder().encodeToString(pidCertificate.encoded)
+
+        Etsi602Client(listSigningKey, config, MockEngine { respond(lote) }).use { client ->
+            assertTrue(client.validate(URL, listOf(pidCertificate)))
+        }
+    }
+
+
+    @Test
+    @DisplayName("When the at PID issuer norway is trusted, then trust is expected")
+    fun validatesAtPidNo() {
+        val loteNo = requireNotNull(javaClass.getResourceAsStream("/norway-pid-lote.txt"))
+            .bufferedReader()
+            .use { it.readText().trim() }
+
+        val certificateFactory = java.security.cert.CertificateFactory.getInstance("X.509")
+
+        fun readCertificate(resource: String): java.security.cert.X509Certificate =
+            requireNotNull(javaClass.getResourceAsStream(resource)) {
+                "Missing test resource: $resource"
+            }.use {
+                certificateFactory.generateCertificate(it) as java.security.cert.X509Certificate
+            }
+
+        val pidCertificateNo = readCertificate("/norway-pid-cert.pem")
+        val listSigningKeyNo = readCertificate("/norway-lote-signing-cert.pem").publicKey
+        val payload = JWSObject.parse(loteNo).payload.toString()
+        val encodedCert = Base64.getEncoder().encodeToString(pidCertificateNo.encoded)
+
+        Etsi602Client(listSigningKeyNo, config, MockEngine { respond(loteNo) }).use { client ->
+            assertTrue(client.validate(URL, listOf(pidCertificateNo)))
+        }
+    }
+
+
     private fun client(body: String) = Etsi602Client(signingKey.public, config, MockEngine { request ->
         assertTrue(request.headers.getAll(HttpHeaders.Accept).orEmpty().any { it.contains("application/vnd.lote+json") })
         respond(body)

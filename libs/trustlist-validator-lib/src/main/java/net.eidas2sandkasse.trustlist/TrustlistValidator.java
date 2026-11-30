@@ -33,7 +33,7 @@ public class TrustlistValidator implements AutoCloseable {
      * The chain must start with the leaf certificate and contain any intermediate certificates.
      * @throws TrustlistException when the list cannot be loaded or verified
      */
-    public boolean validate(URI uri, List<X509Certificate> chain) {
+    protected boolean validate(URI uri, List<X509Certificate> chain) {
         if (uri == null || !"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
             throw new IllegalArgumentException("Trust list URI must be an absolute HTTPS URI");
         }
