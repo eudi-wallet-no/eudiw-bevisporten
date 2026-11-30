@@ -135,9 +135,9 @@ class Etsi602ClientTest {
 
 
     @Test
-    @DisplayName("When the at PID issuer norway is trusted, then trust is expected")
+    @DisplayName("When the at PID issuer eidas2sandkasse is trusted, then trust is expected")
     fun validatesAtPidNo() {
-        val loteNo = requireNotNull(javaClass.getResourceAsStream("/norway-pid-lote.txt"))
+        val loteNo = requireNotNull(javaClass.getResourceAsStream("/eidas2sandkasse-pid-lote.jwt"))
             .bufferedReader()
             .use { it.readText().trim() }
 
@@ -150,8 +150,8 @@ class Etsi602ClientTest {
                 certificateFactory.generateCertificate(it) as java.security.cert.X509Certificate
             }
 
-        val pidCertificateNo = readCertificate("/norway-pid-cert.pem")
-        val listSigningKeyNo = readCertificate("/norway-lote-signing-cert.pem").publicKey
+        val pidCertificateNo = readCertificate("/eidas2sandkasse-pid-cert.pem")
+        val listSigningKeyNo = readCertificate("/eidas2sandkasse-lote-signing-cert.pem").publicKey
         val payload = JWSObject.parse(loteNo).payload.toString()
         val encodedCert = Base64.getEncoder().encodeToString(pidCertificateNo.encoded)
 

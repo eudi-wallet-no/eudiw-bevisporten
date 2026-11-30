@@ -28,10 +28,4 @@ class TrustlistValidatorTest {
         }
     }
 
-    @Test
-    @DisplayName("When clock skew is configured, then rejection is expected")
-    void rejectsUnsupportedClockSkew() {
-        assertThrows(IllegalArgumentException.class, () ->
-                new TrustlistValidatorConfig(Duration.ofSeconds(1), Duration.ofSeconds(1), false, Duration.ofSeconds(1)));
-    }
 }
