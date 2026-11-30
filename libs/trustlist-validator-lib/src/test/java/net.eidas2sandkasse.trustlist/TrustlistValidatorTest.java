@@ -4,18 +4,27 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;
-import java.security.cert.X509Certificate;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import java.security.KeyPairGenerator;
+import java.time.Duration;
+import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+@DisplayName("When validating trust lists, then invalid inputs are rejected")
 class TrustlistValidatorTest {
-    private final X509Certificate certificate = null;
+    @Test
+    @DisplayName("When the signing key is missing, then rejection is expected")
+    void rejectsMissingSigningKey() {
+        assertThrows(NullPointerException.class, () -> new TrustlistValidator(null));
+    }
 
     @Test
-    @DisplayName("When validate is called with valid input, true is expected")
-    void positiveTestTrustlistCheck() {
-        TrustlistValidator validator = new TrustlistValidator();
-        URI uri = URI.create("https://example.com/trustlist");
-        boolean result = validator.validate(uri, certificate);
-        assertTrue(result);
+    @DisplayName("When the URI or chain is invalid, then rejection is expected")
+    void rejectsInvalidInputs() throws Exception {
+        var key = KeyPairGenerator.getInstance("RSA").generateKeyPair().getPublic();
+        try (var validator = new TrustlistValidator(key)) {
+            assertThrows(TrustlistException.class, () -> validator.validate(URI.create("http://example.test"), List.of()));
+            assertThrows(TrustlistException.class, () -> validator.validate(URI.create("https://example.test"), List.of()));
+        }
     }
 }
