@@ -49,12 +49,10 @@ public class TrustlistService {
 
     private final TrustlistValidator trustlistValidator;
 
-    private final TrustlistValidatorConfig trustlistValidatorConfig = TrustlistValidatorConfig.defaults();
-
     public TrustlistService(@Qualifier("trustlist") RestClient trustlistRestclient, TrustlistsProperties trustlistsProperties, TrustlistValidator trustlistValidator) {
         this.trustlistRestclient = trustlistRestclient;
         this.trustlistsProperties = trustlistsProperties;
-        this.trustlistValidator = new TrustlistValidator(trustlistValidatorConfig);
+        this.trustlistValidator = trustlistValidator;
     }
 
     private String fetchTrustlist(URI uri) {
@@ -89,33 +87,7 @@ public class TrustlistService {
     }
 
     protected boolean checkJson602(URI uri, X509Certificate cert) {
-        return trustlistValidator.validateSeveralTrustlists(List.of(uri), cert);
-//        log.info("Checking certificate against 119602 JSON trustlist at {}", uri);
-//        LoTEJson lote = jsonListMapping(fetchTrustlist(uri));
-//        List<TrustedEntity> trustedEntities = lote.lote().trustedEntitiesList();
-//        if (trustedEntities == null || trustedEntities.isEmpty()) {
-//            log.warn("No trusted entities on 119602 JSON trustlist at {}; continuing without a certificate match", uri);
-//            return false;
-//        }
-//        boolean allActive = trustedEntities.stream().allMatch(TrustedEntity::noneContainServiceStatus);
-//        for (TrustedEntity trustedEntity : trustedEntities) {
-//            for (TrustedEntityService service : trustedEntity.trustedEntityServices()) {
-//                for (X509Certificate individual : service.serviceInformation().serviceDigitalIdentity().certListFromStringsToCerts()) {
-//                    if (isCertificateTrusted(cert, individual)) {
-//                        if (allActive || service.serviceInformation().serviceStatus() != null) {
-//                            log.info("Certificate found and validated OK against 119602 JSON trustlist at {} for service {}", uri, find602ServiceName(service.serviceInformation()));
-//                            return true;
-//                        } else {
-//                            throw new VerificationException(ErrorCode.INVALID_REQUEST, "Service " +
-//                                    find602ServiceName(service.serviceInformation()) +
-//                                    "  is set to inactive on trustlist," +
-//                                    "or is missing status field ");
-//                        }
-//                    }
-//                }
-//            }
-//        }
-//        return false;
+        return trustlistValidator.validate(uri, cert);
     }
 
     private static String find602ServiceName(ServiceInformation serviceInformation) {

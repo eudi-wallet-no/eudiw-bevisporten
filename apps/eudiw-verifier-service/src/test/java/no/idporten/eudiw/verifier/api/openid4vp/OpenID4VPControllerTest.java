@@ -1,5 +1,6 @@
 package no.idporten.eudiw.verifier.api.openid4vp;
 
+import net.eidas2sandkasse.trustlist.TrustlistValidator;
 import no.idporten.eudiw.verifier.ErrorCode;
 import no.idporten.eudiw.verifier.VerificationException;
 import no.idporten.eudiw.verifier.config.ClientApplication;
@@ -42,6 +43,9 @@ class OpenID4VPControllerTest {
 
     @MockitoBean
     private OpenID4VPRequestService openID4VPRequestService;
+
+    @MockitoBean
+    private TrustlistValidator trustlistValidator;
 
     @MockitoBean
     private OpenID4VPResponseService openID4VPResponseService;

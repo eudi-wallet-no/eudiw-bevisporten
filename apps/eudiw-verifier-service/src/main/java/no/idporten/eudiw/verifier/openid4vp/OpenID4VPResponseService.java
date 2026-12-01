@@ -3,6 +3,7 @@ package no.idporten.eudiw.verifier.openid4vp;
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.factories.DefaultJWEDecrypterFactory;
 import com.nimbusds.jose.jwk.JWK;
+import net.eidas2sandkasse.trustlist.TrustlistValidator;
 import no.idporten.eudiw.verifier.ErrorCode;
 import no.idporten.eudiw.verifier.VerificationException;
 import no.idporten.eudiw.verifier.api.openid4vp.EncryptedAuthorizationResponse;
@@ -42,7 +43,6 @@ public class OpenID4VPResponseService {
     private final TrustlistService trustlistService;
     private final TrustlistsProperties trustlistsProperties;
     private final AuditService auditService;
-
     private final SdJwtCredentialVerifier sdJwtCredentialVerifier;
     private final MdocCredentialVerifier mdocCredentialVerifier;
 

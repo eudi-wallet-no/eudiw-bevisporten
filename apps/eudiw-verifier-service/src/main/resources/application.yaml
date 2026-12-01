@@ -44,6 +44,11 @@ verifier-service:
     clock-skew: 60s
     cache-enabled: true
 
+  trustlist-validator-config:
+    read-timeout: 3s
+    connect-timeout: 3s
+    cache-enabled: true
+
 sd-jwt:
   clock-skew: 60s
 

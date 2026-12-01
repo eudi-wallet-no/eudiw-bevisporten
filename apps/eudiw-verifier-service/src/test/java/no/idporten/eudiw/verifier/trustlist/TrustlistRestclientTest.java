@@ -1,5 +1,6 @@
 package no.idporten.eudiw.verifier.trustlist;
 
+import net.eidas2sandkasse.trustlist.TrustlistValidator;
 import no.idporten.eudiw.verifier.testdata.TrustlistTestdata;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -11,6 +12,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -32,14 +34,13 @@ public class TrustlistRestclientTest {
     @Autowired
     private TrustlistsProperties trustlistProperties;
 
+    @MockitoBean
+    TrustlistValidator trustlistValidator;
 
-    private RestClient restClientJson;
-    private MockRestServiceServer mockServerJson;
     private @Qualifier("trustlist") RestClient restClientXml;
     private MockRestServiceServer mockServerXml;
 
     public static final String TRUSTLIST_MEDIA_TYPE_XML = "application/vnd.etsi.tsl+xml";
-    public static final String TRUSTLIST_MEDIA_TYPE_JSON = "application/jose+json";
 
     @BeforeEach
     void setUp() {
@@ -55,14 +56,6 @@ public class TrustlistRestclientTest {
 
         mockServerXml = MockRestServiceServer.bindTo(builder).build();
         restClientXml = builder.build();
-
-        // Only JSON
-        RestClient.Builder builderJson = RestClient.builder()
-                .requestFactory(factory)
-                .defaultHeader(HttpHeaders.ACCEPT, TRUSTLIST_MEDIA_TYPE_JSON);
-
-        mockServerJson = MockRestServiceServer.bindTo(builderJson).build();
-        restClientJson = builderJson.build();
     }
 
     @Test
@@ -84,24 +77,5 @@ public class TrustlistRestclientTest {
         assertEquals(getXmlTrustlist(), response);
 
         mockServerXml.verify();
-    }
-
-    @Test
-    @DisplayName("and requesting a trustlist JSON then request should include trustlist+jws accept header and response should be parsed successfully")
-    void restClientShouldIncludeTrustlistJsonAcceptHeader() {
-        URI jsonTrustlist = trustlistProperties.getPidTrustlists().getFirst().uri();
-        mockServerJson.expect(requestTo(jsonTrustlist))
-                .andExpect(header(HttpHeaders.ACCEPT, TRUSTLIST_MEDIA_TYPE_JSON))
-                .andRespond(withSuccess(getJsonTrustlist(), MediaType.valueOf(TRUSTLIST_MEDIA_TYPE_JSON)));
-
-        String response = restClientJson.get()
-                .uri(jsonTrustlist)
-                .retrieve()
-                .body(String.class);
-
-        assertNotNull(response);
-        assertEquals(getJsonTrustlist(), response);
-
-        mockServerJson.verify();
     }
 }
