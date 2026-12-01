@@ -3,6 +3,7 @@ package no.idporten.eudiw.verifier.trustlist;
 import com.fasterxml.jackson.dataformat.xml.XmlMapper;
 import com.fasterxml.jackson.dataformat.xml.deser.FromXmlParser;
 import com.nimbusds.jose.JWSObject;
+import com.nimbusds.jose.util.X509CertUtils;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import net.eidas2sandkasse.trustlist.TrustlistValidator;
@@ -47,12 +48,19 @@ public class TrustlistService {
 
     private final TrustlistsProperties trustlistsProperties;
 
-    private final TrustlistValidator trustlistValidator;
+    private TrustlistValidator trustlistValidator;
+    private TrustlistValidatorConfiguration trustlistValidatorConfiguration;
 
-    public TrustlistService(@Qualifier("trustlist") RestClient trustlistRestclient, TrustlistsProperties trustlistsProperties, TrustlistValidator trustlistValidator) {
+    public TrustlistService(@Qualifier("trustlist") RestClient trustlistRestclient, TrustlistsProperties trustlistsProperties, TrustlistValidatorConfiguration trustlistValidatorConfiguration) {
         this.trustlistRestclient = trustlistRestclient;
         this.trustlistsProperties = trustlistsProperties;
-        this.trustlistValidator = trustlistValidator;
+        this.trustlistValidatorConfiguration = trustlistValidatorConfiguration;
+        this.trustlistValidator = getTrustlistValidator();
+    }
+
+    private TrustlistValidator getTrustlistValidator() {
+        X509Certificate cert = X509CertUtils.parse("-----BEGIN CERTIFICATE-----"+trustlistValidatorConfiguration.certificates().get(Enum602.PID).cert()+"-----END CERTIFICATE-----");
+        return new TrustlistValidator(cert.getPublicKey());
     }
 
     private String fetchTrustlist(URI uri) {

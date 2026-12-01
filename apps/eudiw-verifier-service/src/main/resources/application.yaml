@@ -49,6 +49,7 @@ verifier-service:
     connect-timeout: 3s
     cache-enabled: true
 
+
 sd-jwt:
   clock-skew: 60s
 
