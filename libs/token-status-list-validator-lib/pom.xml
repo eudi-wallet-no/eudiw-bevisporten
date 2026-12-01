@@ -15,7 +15,7 @@
         <kotlin-coroutines.version>1.11.0</kotlin-coroutines.version>
         <waltid.version>1.2.0</waltid.version>
         <!-- Same ktor version as walt.id 1.2.0 -->
-        <ktor.version>3.6.1</ktor.version>
+        <ktor.version>3.6.2</ktor.version>
         <slf4j.version>2.0.20</slf4j.version>
     </properties>
 
@@ -25,7 +25,6 @@
             <artifactId>waltid-verification-policies2-jvm</artifactId>
             <version>${waltid.version}</version>
         </dependency>
-        <!-- Runtime scope in policies2, used directly for decoding the list and the CWT claims -->
         <dependency>
             <groupId>id.walt.credentials</groupId>
             <artifactId>waltid-status-list-jvm</artifactId>
@@ -34,6 +33,11 @@
         <dependency>
             <groupId>id.walt.crypto</groupId>
             <artifactId>waltid-cose-jvm</artifactId>
+            <version>${waltid.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>id.walt.credentials</groupId>
+            <artifactId>waltid-credential-key-resolver-jvm</artifactId>
             <version>${waltid.version}</version>
         </dependency>
         <!-- Public key from an x5chain certificate in the unprotected CWT header -->

@@ -24,7 +24,11 @@
         <oauth2-oidc-sdk.version>11.39</oauth2-oidc-sdk.version>
         <bcpkix-jdk18on.version>1.87</bcpkix-jdk18on.version>
         <bcprov-jdk18on.version>1.87</bcprov-jdk18on.version>
-        <token-status-list-validator-lib.version>0.0.3</token-status-list-validator-lib.version>
+        <token-status-list-validator-lib.version>0.0.4</token-status-list-validator-lib.version>
+        <!-- Overrides Spring Boot managed version; walt.id 1.2.x (via token-status-list-validator-lib) is built against their kotlinx-serialization fork (CWT needs CborObjectAsArray) -->
+        <kotlin-serialization.version>1.11.1-waltid-20260811</kotlin-serialization.version>
+        <!-- compat variant: waltid-crypto 1.2.x still uses kotlinx.datetime.Instant -->
+        <kotlinx-datetime-jvm.version>0.8.0-0.6.x-compat</kotlinx-datetime-jvm.version>
         <lombok.version>1.18.48</lombok.version>
     </properties>
     <dependencies>
@@ -32,6 +36,11 @@
             <groupId>net.eidas2sandkasse.tsl</groupId>
             <artifactId>token-status-list-validator-lib</artifactId>
             <version>${token-status-list-validator-lib.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains.kotlinx</groupId>
+            <artifactId>kotlinx-datetime-jvm</artifactId>
+            <version>${kotlinx-datetime-jvm.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -152,6 +161,11 @@
         </plugins>
     </build>
     <repositories>
+        <repository>
+            <id>waltid-releases</id>
+            <name>Waltid Release Repository</name>
+            <url>https://maven.waltid.dev/releases</url>
+        </repository>
         <repository>
             <id>github</id>
             <name>GitHub felleslosninger Apache Maven Packages</name>

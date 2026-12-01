@@ -2,6 +2,7 @@ package no.idporten.eudiw.oauth2.server;
 
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import net.eidas2sandkasse.tsl.TokenStatus;
 import net.eidas2sandkasse.tsl.TokenStatusListException;
 import no.idporten.eudiw.oauth2.server.protocol.*;
 import no.idporten.eudiw.oauth2.server.client.ClientMetadata;
@@ -74,7 +75,8 @@ public class OpenID4VCIAuthorizationServer extends OAuth2AuthorizationServerBase
                     .orElseThrow(() -> new OAuth2Exception(OAuth2Exception.INVALID_CLIENT_ATTESTATION, "Invalid client authentication. JWT missing client_status.status.status_list.uri claim.", 401));
             long idx = JwtClaimsUtils.getLongClaim(claims, "client_status", "status", "status_list", "idx")
                     .orElseThrow(() -> new OAuth2Exception(OAuth2Exception.INVALID_CLIENT_ATTESTATION, "Invalid client authentication. JWT missing client_status.status.status_list.idx claim.", 401));
-            if (!getConfiguration().getTokenStatusListValidator().validate(uri, idx)) {
+            TokenStatus tokenStatus = getConfiguration().getTokenStatusListValidator().resolve(uri, idx);
+            if (! tokenStatus.isValid()) {
                 throw new OAuth2Exception(OAuth2Exception.INVALID_CLIENT_ATTESTATION, "Invalid client authentication. Wallet instance is revoked.", 401);
             }
         } catch (ParseException e) {

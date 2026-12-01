@@ -117,11 +117,11 @@ bevisgenerator:
             },
             "credential_data": {
               "personal_administrative_number": "24838674964",
-              "issuance_date": "2025-09-17",
+              "date_of_issuance": "2025-09-17",
               "given_name": "UTØRST",
               "family_name": "KJENDIS",
-              "birth_date": "1886-03-24",
-              "expiry_date": "2025-11-01"
+              "birthdate": "1886-03-24",
+              "date_of_expiry": "2025-11-01"
             }
           }
       - credential-configuration-id: no.digdir.eudiw.pid_mso_mdoc

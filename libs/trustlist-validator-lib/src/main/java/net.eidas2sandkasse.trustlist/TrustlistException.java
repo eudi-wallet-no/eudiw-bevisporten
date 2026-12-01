@@ -8,4 +8,9 @@ public class TrustlistException extends RuntimeException {
     public TrustlistException(String message, Throwable cause) {
         super(message, cause);
     }
+
+    public TrustlistException(String message) {
+        super(message);
+
+    }
 }

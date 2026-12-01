@@ -27,7 +27,7 @@ public class TokenStatuslistService {
 
     public ValidationStatus lookupStatusFromTokenStatuslist(URI uri, int idx) {
         try {
-            boolean valid = tokenStatusListValidator.validate(uri, idx);
+            boolean valid = tokenStatusListValidator.resolve(uri, idx).isValid();
             return valid ? ValidationStatus.VALID : ValidationStatus.INVALID;
         } catch (Exception e) {
             log.error("Set validation-status=INCONCLUSIVE since error in communication with status-api: {}", uri, e);
