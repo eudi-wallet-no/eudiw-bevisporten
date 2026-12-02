@@ -8,7 +8,6 @@ import eu.europa.ec.eudi.etsi119602.consultation.LoadLoTEAndPointers
 import eu.europa.ec.eudi.etsi119602.consultation.LoTELoadResult
 import eu.europa.ec.eudi.etsi119602.consultation.VerifyJwtSignature
 import eu.europa.ec.eudi.etsi119602.consultation.defaultCreateTrustAnchors
-import eu.europa.ec.eudi.etsi119602.datamodel.ETSI19602
 import eu.europa.ec.eudi.etsi119602.datamodel.Uri
 import eu.europa.ec.eudi.etsi1196x2.consultation.NonEmptyList
 import eu.europa.ec.eudi.etsi1196x2.consultation.CertificationChainValidation
@@ -26,6 +25,8 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.runBlocking
+import net.eidas2sandkasse.trustlist.TrustlistService
+import net.eidas2sandkasse.trustlist.TrustlistType
 import net.eidas2sandkasse.trustlist.TrustlistValidatorConfig
 import java.security.PublicKey
 import java.security.cert.CertPathValidatorException
@@ -33,10 +34,13 @@ import java.security.cert.X509Certificate
 import kotlin.time.Clock
 
 class Etsi602Client @JvmOverloads constructor(
-    private val signingKey: PublicKey,
     config: TrustlistValidatorConfig,
     engine: HttpClientEngine = Java.create(),
 ) : AutoCloseable {
+    private val signingKey: PublicKey = config.listSigningCertificate().publicKey
+    private val listType: TrustlistType = config.listType()
+    private val uri: Uri = Uri.parse(config.uri().toString())
+
     private val httpClient = HttpClient(engine) {
         followRedirects = false
         install(HttpTimeout) {
@@ -73,8 +77,11 @@ class Etsi602Client @JvmOverloads constructor(
         },
     )
 
-    fun validate(uri: String, chain: List<X509Certificate>): Boolean = runBlocking {
-        val result = LoTELoadResult.collect(loader(Uri.parse(uri)))
+    fun validate(
+        chain: List<X509Certificate>,
+        service: TrustlistService = TrustlistService.ISSUANCE,
+    ): Boolean = runBlocking {
+        val result = LoTELoadResult.collect(loader(uri))
         val loaded = result.list
         if (result.problems.isNotEmpty() || loaded == null) {
             val problem = result.problems.firstOrNull()
@@ -96,24 +103,21 @@ class Etsi602Client @JvmOverloads constructor(
         check(list.schemeInformation.pointersToOtherLists.isNullOrEmpty()) {
             "Trust list pointers are not supported"
         }
-        check(list.schemeInformation.type?.value == ETSI19602.EU_PID_PROVIDERS_LOTE) {
-            "Trust list is not a PID providers list"
+        check(list.schemeInformation.type?.value == listType.loteType()) {
+            "Trust list is not a $listType list"
         }
-        check(list.schemeInformation.statusDeterminationApproach?.value == ETSI19602.EU_PID_PROVIDERS_STATUS_DETERMINATION_APPROACH) {
-            "Unsupported PID list status determination approach"
+        check(list.schemeInformation.statusDeterminationApproach?.value == listType.statusDeterminationApproach()) {
+            "Unsupported $listType list status determination approach"
         }
         val services = list.entities.orEmpty().flatMap { it.services }
         check(services.all { it.information.status == null && it.information.statusStartingTime == null }) {
-            "PID trust lists with explicit service statuses are not supported"
+            "Trust lists with explicit service statuses are not supported"
         }
         check(services.all {
-            it.information.typeIdentifier?.value in setOf(
-                ETSI19602.EU_PID_PROVIDERS_SVC_TYPE_ISSUANCE,
-                ETSI19602.EU_PID_PROVIDERS_SVC_TYPE_REVOCATION,
-            )
-        }) { "Unsupported PID service type" }
+            it.information.typeIdentifier?.value in setOf(listType.issuanceServiceType(), listType.revocationServiceType())
+        }) { "Unsupported $listType service type" }
         val anchors = services
-            .filter { it.information.typeIdentifier?.value == ETSI19602.EU_PID_PROVIDERS_SVC_TYPE_ISSUANCE }
+            .filter { it.information.typeIdentifier?.value == listType.serviceType(service) }
             .flatMap { defaultCreateTrustAnchors(it.information.digitalIdentity) }
         val nonEmptyAnchors = NonEmptyList.nelOrNull(anchors) ?: return@runBlocking false
         try {
