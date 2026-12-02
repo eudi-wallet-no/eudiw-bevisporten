@@ -14,14 +14,14 @@ public class TrustlistValidator implements AutoCloseable {
     private final Etsi602Client client;
 
     public TrustlistValidator(TrustlistValidatorConfig config) {
-        this.client = new Etsi602Client(Objects.requireNonNull(config, "Configuration is required"));
+        this.client = new Etsi602Client(TrustlistException.requireNonNull(config, "Configuration is required"));
     }
 
     /**
      * @throws TrustlistException when the list cannot be loaded or verified
      */
     public boolean validate(X509Certificate certificate, TrustlistService service) {
-        return validate(List.of(Objects.requireNonNull(certificate, "Certificate is required")), service);
+        return validate(List.of(TrustlistException.requireNonNull(certificate, "Certificate is required")), service);
     }
 
     /**
@@ -29,7 +29,7 @@ public class TrustlistValidator implements AutoCloseable {
      * @throws TrustlistException when the list cannot be loaded or verified
      */
     protected boolean validate(List<X509Certificate> chain, TrustlistService service) {
-        Objects.requireNonNull(service, "Service is required");
+        TrustlistException.requireNonNull(service, "Service is required");
         if (chain == null || chain.isEmpty() || chain.stream().anyMatch(Objects::isNull)) {
             throw new TrustlistException("A non-empty certificate chain is required");
         }
