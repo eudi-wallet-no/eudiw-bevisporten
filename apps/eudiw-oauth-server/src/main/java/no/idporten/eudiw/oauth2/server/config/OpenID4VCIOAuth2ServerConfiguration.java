@@ -12,12 +12,16 @@ import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import net.eidas2sandkasse.tsl.TokenStatusListValidator;
 import net.eidas2sandkasse.tsl.TokenStatusListValidatorConfig;
+import net.eidas2sandkasse.trustlist.TrustlistValidator;
+import net.eidas2sandkasse.trustlist.TrustlistValidatorConfig;
 import no.idporten.eudiw.oauth2.server.audit.AuditService;
 import no.idporten.eudiw.oauth2.server.crypto.KeyStoreProperties;
 import no.idporten.eudiw.oauth2.server.crypto.KeyStoreProvider;
 import no.idporten.eudiw.oauth2.server.OpenID4VCIAuthorizationServer;
 import no.idporten.eudiw.oauth2.server.cache.OpenIDConnectCache;
 import org.springframework.beans.factory.InitializingBean;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -82,6 +86,8 @@ public class OpenID4VCIOAuth2ServerConfiguration implements InitializingBean {
     @NotNull
     private TokenStatusListValidatorConfig tokenStatusListValidatorConfig;
 
+    private TrustlistValidatorConfig walletProviderLote;
+
     @Override
     public void afterPropertiesSet() {
         if (keyStore != null) {
@@ -105,7 +111,14 @@ public class OpenID4VCIOAuth2ServerConfiguration implements InitializingBean {
     }
 
     @Bean
-    public OAuth2ServerConfiguration serverConfiguration(AuditService auditService, OpenIDConnectCache openIDConnectCache, TokenStatusListValidator tokenStatusListValidator) throws Exception {
+    @ConditionalOnProperty(prefix = "oauth-authorization-server.wallet-provider-lote", name = "uri")
+    public TrustlistValidator walletProviderLoteValidator() {
+        log.info("Validating wallet instance attestations against wallet provider list {}", walletProviderLote.uri());
+        return new TrustlistValidator(walletProviderLote);
+    }
+
+    @Bean
+    public OAuth2ServerConfiguration serverConfiguration(AuditService auditService, OpenIDConnectCache openIDConnectCache, TokenStatusListValidator tokenStatusListValidator, ObjectProvider<TrustlistValidator> walletProviderLoteValidator) throws Exception {
         OAuth2ServerConfiguration.OAuth2ServerConfigurationBuilder builder =
                 OAuth2ServerConfiguration.builder()
                         .apiKey(apiKey)
@@ -132,7 +145,8 @@ public class OpenID4VCIOAuth2ServerConfiguration implements InitializingBean {
                         .authorizationDetailsTypeSupported("openid_credential")
                         .cache(openIDConnectCache)
                         .auditLogger(auditService)
-                        .tokenStatusListValidator(tokenStatusListValidator);
+                        .tokenStatusListValidator(tokenStatusListValidator)
+                        .walletProviderLoteValidator(walletProviderLoteValidator.getIfAvailable());
 
         if (keyStore == null) {
             builder.jwk(generateServerECKey());

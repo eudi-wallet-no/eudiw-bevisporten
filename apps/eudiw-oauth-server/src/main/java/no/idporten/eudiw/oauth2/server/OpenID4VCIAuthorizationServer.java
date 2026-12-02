@@ -4,6 +4,9 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import net.eidas2sandkasse.tsl.TokenStatus;
 import net.eidas2sandkasse.tsl.TokenStatusListException;
+import net.eidas2sandkasse.trustlist.TrustlistException;
+import net.eidas2sandkasse.trustlist.TrustlistService;
+import net.eidas2sandkasse.trustlist.TrustlistValidator;
 import no.idporten.eudiw.oauth2.server.protocol.*;
 import no.idporten.eudiw.oauth2.server.client.ClientMetadata;
 import no.idporten.eudiw.oauth2.server.config.OAuth2ServerConfiguration;
@@ -14,6 +17,7 @@ import org.jspecify.annotations.NonNull;
 import org.springframework.util.CollectionUtils;
 
 import java.net.URI;
+import java.security.cert.X509Certificate;
 import java.text.ParseException;
 import java.util.List;
 import java.util.Map;
@@ -59,7 +63,35 @@ public class OpenID4VCIAuthorizationServer extends OAuth2AuthorizationServerBase
     @Override
     protected void validateClientAttestation(SignedJWT clientAttestation) {
         super.validateClientAttestation(clientAttestation);
+        validateWalletInstanceAttestation(clientAttestation);
         validateWalletInstanceAttestationStatus(clientAttestation);
+    }
+
+    /**
+     * Checks the Wallet Instance Attestation signer against the issuance services in the wallet provider list.
+     */
+    void validateWalletInstanceAttestation(SignedJWT clientAttestation) {
+        X509Certificate attestationSigner = extractX509CertificateFromJWTHeader(clientAttestation);
+        validateCertificate(attestationSigner, TrustlistService.ISSUANCE, "Wallet instance attestation signer is not trusted.");
+    }
+
+    /**
+     * Skipped when no wallet trust list is configured.
+     */
+    void validateCertificate(X509Certificate certificate, TrustlistService service, String errorDescription) {
+        TrustlistValidator walletProviderLoteValidator = getConfiguration().getWalletProviderLoteValidator();
+        if (walletProviderLoteValidator == null) {
+            return;
+        }
+        boolean trusted;
+        try {
+            trusted = walletProviderLoteValidator.validate(certificate, service);
+        } catch (TrustlistException e) {
+            throw new OAuth2Exception(OAuth2Exception.TEMPORARILY_UNAVAILABLE, "Failed to check wallet trust list.", 503, e);
+        }
+        if (!trusted) {
+            throw new OAuth2Exception(OAuth2Exception.INVALID_CLIENT_ATTESTATION, "Invalid client authentication. " + errorDescription, 401);
+        }
     }
 
     /**
@@ -76,6 +108,7 @@ public class OpenID4VCIAuthorizationServer extends OAuth2AuthorizationServerBase
             long idx = JwtClaimsUtils.getLongClaim(claims, "client_status", "status", "status_list", "idx")
                     .orElseThrow(() -> new OAuth2Exception(OAuth2Exception.INVALID_CLIENT_ATTESTATION, "Invalid client authentication. JWT missing client_status.status.status_list.idx claim.", 401));
             TokenStatus tokenStatus = getConfiguration().getTokenStatusListValidator().resolve(uri, idx);
+            validateCertificate(tokenStatus.signerCertificate(), TrustlistService.REVOCATION, "Wallet Instance Attestation token status list signer is not trusted.");
             if (! tokenStatus.isValid()) {
                 throw new OAuth2Exception(OAuth2Exception.INVALID_CLIENT_ATTESTATION, "Invalid client authentication. Wallet instance is revoked.", 401);
             }
