@@ -14,6 +14,8 @@ import no.idporten.eudiw.oauth2.server.util.JwtClaimsUtils;
 import no.idporten.eudiw.oauth2.server.util.MultiValuedMapUtils;
 import no.idporten.eudiw.oauth2.server.util.StringUtils;
 import org.jspecify.annotations.NonNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.util.CollectionUtils;
 
 import java.net.URI;
@@ -26,6 +28,8 @@ import java.util.Objects;
 import static no.idporten.eudiw.oauth2.server.util.StringUtils.hasText;
 
 public class OpenID4VCIAuthorizationServer extends OAuth2AuthorizationServerBase {
+
+    private static final Logger log = LoggerFactory.getLogger(OpenID4VCIAuthorizationServer.class);
 
     public final static String X_API_KEY_HEADER = "X-API-KEY";
 
@@ -89,6 +93,8 @@ public class OpenID4VCIAuthorizationServer extends OAuth2AuthorizationServerBase
         } catch (TrustlistException e) {
             throw new OAuth2Exception(OAuth2Exception.TEMPORARILY_UNAVAILABLE, "Failed to check wallet trust list.", 503, e);
         }
+        log.info("Checked certificate against wallet provider list service {}: trusted={}, subject={}, issuer={}, serial={}",
+                service, trusted, certificate.getSubjectX500Principal().getName(), certificate.getIssuerX500Principal().getName(), certificate.getSerialNumber().toString(16));
         if (!trusted) {
             throw new OAuth2Exception(OAuth2Exception.INVALID_CLIENT_ATTESTATION, "Invalid client authentication. " + errorDescription, 401);
         }
