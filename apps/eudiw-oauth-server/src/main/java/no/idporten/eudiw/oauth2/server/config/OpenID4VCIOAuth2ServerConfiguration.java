@@ -17,11 +17,11 @@ import net.eidas2sandkasse.trustlist.TrustlistValidatorConfig;
 import no.idporten.eudiw.oauth2.server.audit.AuditService;
 import no.idporten.eudiw.oauth2.server.crypto.KeyStoreProperties;
 import no.idporten.eudiw.oauth2.server.crypto.KeyStoreProvider;
+import no.idporten.eudiw.oauth2.server.FeatureSwitches;
 import no.idporten.eudiw.oauth2.server.OpenID4VCIAuthorizationServer;
 import no.idporten.eudiw.oauth2.server.cache.OpenIDConnectCache;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -111,8 +111,14 @@ public class OpenID4VCIOAuth2ServerConfiguration implements InitializingBean {
     }
 
     @Bean
-    @ConditionalOnProperty(prefix = "oauth-authorization-server.wallet-provider-lote", name = "uri")
-    public TrustlistValidator walletProviderLoteValidator() {
+    public TrustlistValidator walletProviderLoteValidator(FeatureSwitches featureSwitches) {
+        if (!featureSwitches.isWalletProviderLoteEnabled()) {
+            log.info("Validation of wallet instance attestations against wallet provider list is disabled");
+            return null;
+        }
+        if (walletProviderLote == null) {
+            throw new IllegalStateException("Missing configuration for wallet provider lote");
+        }
         log.info("Validating wallet instance attestations against wallet provider list {}", walletProviderLote.uri());
         return new TrustlistValidator(walletProviderLote);
     }
