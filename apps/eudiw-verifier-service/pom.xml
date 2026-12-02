@@ -40,7 +40,7 @@
         <opentelemetry-api.version>1.68.0</opentelemetry-api.version>
         <surefire.plugin.version>3.5.3</surefire.plugin.version>
         <token-status-list-validator-lib.version>0.0.4</token-status-list-validator-lib.version>
-        <trustlist-validator-lib.version>0.0.1-SNAPSHOT</trustlist-validator-lib.version>
+        <trustlist-validator-lib.version>0.0.5</trustlist-validator-lib.version>
     </properties>
     <dependencies>
         <dependency>

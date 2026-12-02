@@ -35,7 +35,22 @@ verifier-service:
       authorization-request-scheme: eu-eaap
       registrar-dataset: ${BEVISGENERATOR_LAUNCHPAD_REGISTRAR_DATASET:}
       wallet-relying-party-registration-certificate: ${BEVISGENERATOR_LAUNCHPAD_WALLET_RELYING_PARTY_REGISTRATION_CERTIFICATE:}
-
+  trustlist-validator-config:
+    lists:
+      602-pid-providers-json:
+        read-timeout: 3s
+        connect-timeout: 3s
+        cache-enabled: true
+        list-type: PID_PROVIDERS
+        uri: https://tillitsliste.eidas2sandkasse.dev/no_eidas2sandkasse_dev_pid.jws
+        list-signing-certificate-pem: MIICPDCCAeGgAwIBAgIJANVVnco8GWK7MAoGCCqGSM49BAMCMHkxGDAWBgNVBGEMD05UUk5PLTk5MTgyNTgyNzELMAkGA1UEBhMCTk8xJDAiBgNVBAoMG0RJR0lUQUxJU0VSSU5HU0RJUkVLVE9SQVRFVDEqMCgGA1UEAwwhZWlkYXMyc2FuZGthc3NlLXRydXN0bGlzdC1zeXN0ZXN0MB4XDTI2MTAxNjA2NDM0NloXDTI5MTAxNTA2NDM0NloweTEYMBYGA1UEYQwPTlRSTk8tOTkxODI1ODI3MQswCQYDVQQGEwJOTzEkMCIGA1UECgwbRElHSVRBTElTRVJJTkdTRElSRUtUT1JBVEVUMSowKAYDVQQDDCFlaWRhczJzYW5ka2Fzc2UtdHJ1c3RsaXN0LXN5c3Rlc3QwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAASBa/WxttfpA34bIZoCpfBsE9eDgn5Ovy487404MMnCsKVkNrJm8cvnntlF9/NNj8kgqQSNBd0akWvdNJ6/wtAzo1IwUDAMBgNVHRMBAf8EAjAAMA4GA1UdDwEB/wQEAwIGwDARBgNVHSUECjAIBgYEAJE3AwAwHQYDVR0OBBYEFNCffPrgZww7eSwiqv2qaUOczMiSMAoGCCqGSM49BAMCA0kAMEYCIQDGeJfco/lRhMe+8hnBlO805VCd5zegf/+uKuv9U9bUZgIhAIok6FQKQNECRqAE7zD6mRKMhPrBatXZmo2g7cRZsV1K
+      602-wallet-providers:
+        read-timeout: 3s
+        connect-timeout: 3s
+        cache-enabled: true
+        list-type: WALLET_PROVIDERS
+        uri: https://tillitsliste.eidas2sandkasse.dev/no_eidas2sandkasse_dev_wallet.jws
+        list-signing-certificate-pem: MIICPDCCAeGgAwIBAgIJANVVnco8GWK7MAoGCCqGSM49BAMCMHkxGDAWBgNVBGEMD05UUk5PLTk5MTgyNTgyNzELMAkGA1UEBhMCTk8xJDAiBgNVBAoMG0RJR0lUQUxJU0VSSU5HU0RJUkVLVE9SQVRFVDEqMCgGA1UEAwwhZWlkYXMyc2FuZGthc3NlLXRydXN0bGlzdC1zeXN0ZXN0MB4XDTI2MTAxNjA2NDM0NloXDTI5MTAxNTA6NDM0NloweTEYMBYGA1UEYQwPTlRSTk8tOTkxODI1ODI3MQswCQYDVQQGEwJOTzEkMCIGA1UECgwbRElHSVRBTElTRVJJTkdTRElSRUtUT1JBVEVUMSowKAYDVQQDDCFlaWRhczJzYW5ka2Fzc2UtdHJ1c3RsaXN0LXN5c3Rlc3QwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAASBa/WxttfpA34bIZoCpfBsE9eDgn5Ovy487404MMnCsKVkNrJm8cvnntlF9/NNj8kgqQSNBd0akWvdNJ6/wtAzo1IwUDAMBgNVHRMBAf8EAjAAMA4GA1UdDwEB/wQEAwIGwDARBgNVHSUECjAIBgYEAJE3AwAwHQYDVR0OBBYEFNCffPrgZww7eSwiqv2qaUOczMiSMAoGCCqGSM49BAMCA0kAMEYCIQDGeJfco/lRhMe+8hnBlO805VCd5zegf/+uKuv9U9bUZgIhAIok6FQKQNECRqAE7zD6mRKMhPrBatXZmo2g7cRZsV1K
 
 idporten-key-manager:
   keystores:
