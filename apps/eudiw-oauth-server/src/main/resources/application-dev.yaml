@@ -30,7 +30,7 @@ oauth-authorization-server:
     list-type: WALLET_PROVIDERS
     uri: https://tillitsliste.eidas2sandkasse.dev/no_eidas2sandkasse_dev_wallet.jws
     cache-enabled: true
-    list-signing-certificate-pem: |
+    list-signing-certificate: |
       -----BEGIN CERTIFICATE-----
       MIICPDCCAeGgAwIBAgIJANVVnco8GWK7MAoGCCqGSM49BAMCMHkxGDAWBgNVBGEM
       D05UUk5PLTk5MTgyNTgyNzELMAkGA1UEBhMCTk8xJDAiBgNVBAoMG0RJR0lUQUxJ
