@@ -4,7 +4,6 @@ import com.nimbusds.jose.JWSObject;
 import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.X509CertUtils;
 import net.eidas2sandkasse.trustlist.TrustlistValidator;
-import net.eidas2sandkasse.trustlist.TrustlistValidatorConfig;
 import no.idporten.eudiw.verifier.VerificationException;
 import no.idporten.eudiw.verifier.openid4vp.validation.ValidationStatus;
 import no.idporten.eudiw.verifier.trustlist.etsi602.LoTEJson;
@@ -17,7 +16,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,7 +33,6 @@ import static no.idporten.eudiw.verifier.testdata.TrustlistTestdata.getXmlTrustl
 import static no.idporten.eudiw.verifier.testdata.TrustlistTestdata.getJsonInvalidCertList;
 import static no.idporten.eudiw.verifier.testdata.TrustlistTestdata.getXmlWebuildPidTrustlist;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
@@ -43,6 +40,7 @@ import java.net.URI;
 import java.security.cert.X509Certificate;
 import java.text.ParseException;
 import java.util.List;
+import java.util.Map;
 
 @SpringBootTest
 @ActiveProfiles("junit")
@@ -118,15 +116,14 @@ class TrustlistServiceTest {
     @MockitoBean
     private TrustlistValidator trustlistValidator;
 
-    @Autowired
-    private TrustlistValidatorConfiguration trustlistValidatorConfiguration;
-
     @BeforeEach
     void setup() {
         RestClient.Builder builder = RestClient.builder();
         mockServer = MockRestServiceServer.bindTo(builder).build();
         RestClient restclient = builder.build();
-        trustlistService = new TrustlistService(restclient, trustlistProperties, trustlistValidatorConfiguration);
+        trustlistService = new TrustlistService(restclient, trustlistProperties, Map.of(
+                JSONTRUSTLISTURL, trustlistValidator,
+                JWTTRUSTLISTURL, trustlistValidator));
     }
 
 
@@ -259,11 +256,13 @@ class TrustlistServiceTest {
     }
 
     @Test
-    @DisplayName("When the Romanian PID is issued by a trusted issuer, then VALID is expected")
-    void checkRomanianPidSignerAgainstListedCa(){
+    @DisplayName("When checking a JSON trustlist, then the validator configured for that list is used")
+    void checksJsonTrustlistWithItsConfiguredValidator() {
         X509Certificate signer = X509CertUtils.parse(ROMANIAN_PID_DOCUMENT_SIGNER);
-        Mockito.when(trustlistValidator.validate(Mockito.any(URI.class), eq(signer))).thenReturn(true);
-        assertTrue(trustlistValidator.validate(URI.create("https://www.tilllitsliste.test.ro.com"), signer));
+        Mockito.when(trustlistValidator.validate(signer, net.eidas2sandkasse.trustlist.TrustlistService.ISSUANCE)).thenReturn(true);
+
+        assertTrue(trustlistService.checkJson602(JSONTRUSTLISTURL, signer));
+        Mockito.verify(trustlistValidator).validate(signer, net.eidas2sandkasse.trustlist.TrustlistService.ISSUANCE);
     }
 
 

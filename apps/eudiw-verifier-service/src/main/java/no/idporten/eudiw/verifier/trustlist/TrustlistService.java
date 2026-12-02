@@ -3,11 +3,11 @@ package no.idporten.eudiw.verifier.trustlist;
 import com.fasterxml.jackson.dataformat.xml.XmlMapper;
 import com.fasterxml.jackson.dataformat.xml.deser.FromXmlParser;
 import com.nimbusds.jose.JWSObject;
-import com.nimbusds.jose.util.X509CertUtils;
+import jakarta.annotation.PreDestroy;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import net.eidas2sandkasse.trustlist.TrustlistException;
 import net.eidas2sandkasse.trustlist.TrustlistValidator;
-import net.eidas2sandkasse.trustlist.TrustlistValidatorConfig;
 import no.idporten.eudiw.verifier.ErrorCode;
 import no.idporten.eudiw.verifier.VerificationException;
 import no.idporten.eudiw.verifier.openid4vp.validation.ValidationStatus;
@@ -23,6 +23,7 @@ import no.idporten.eudiw.verifier.trustlist.etsi612.*;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -38,29 +39,51 @@ import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class TrustlistService {
 
     private static final Logger log = LoggerFactory.getLogger(TrustlistService.class);
     private final RestClient trustlistRestclient;
-
     private final TrustlistsProperties trustlistsProperties;
+    private final Map<URI, TrustlistValidator> trustlistValidators;
 
-    private TrustlistValidator trustlistValidator;
-    private TrustlistValidatorConfiguration trustlistValidatorConfiguration;
-
-    public TrustlistService(@Qualifier("trustlist") RestClient trustlistRestclient, TrustlistsProperties trustlistsProperties, TrustlistValidatorConfiguration trustlistValidatorConfiguration) {
+    @Autowired
+    public TrustlistService(@Qualifier("trustlist") RestClient trustlistRestclient,
+                            TrustlistsProperties trustlistsProperties,
+                            TrustlistValidatorConfiguration trustlistValidatorConfiguration) {
         this.trustlistRestclient = trustlistRestclient;
         this.trustlistsProperties = trustlistsProperties;
-        this.trustlistValidatorConfiguration = trustlistValidatorConfiguration;
-        this.trustlistValidator = getTrustlistValidator();
+        this.trustlistValidators = createTrustlistValidators(trustlistValidatorConfiguration);
     }
 
-    private TrustlistValidator getTrustlistValidator() {
-        X509Certificate cert = X509CertUtils.parse("-----BEGIN CERTIFICATE-----"+trustlistValidatorConfiguration.certificates().get(Enum602.PID).cert()+"-----END CERTIFICATE-----");
-        return new TrustlistValidator(cert.getPublicKey());
+    TrustlistService(RestClient trustlistRestclient,
+                     TrustlistsProperties trustlistsProperties,
+                     Map<URI, TrustlistValidator> trustlistValidators) {
+        this.trustlistRestclient = trustlistRestclient;
+        this.trustlistsProperties = trustlistsProperties;
+        this.trustlistValidators = Map.copyOf(trustlistValidators);
+    }
+
+    private static Map<URI, TrustlistValidator> createTrustlistValidators(TrustlistValidatorConfiguration configuration) {
+        Map<URI, TrustlistValidator> validators = new HashMap<>();
+        configuration.lists().values().forEach(list -> {
+            TrustlistValidator validator = new TrustlistValidator(list.toValidatorConfig());
+            if (validators.putIfAbsent(list.uri(), validator) != null) {
+                validator.close();
+                validators.values().forEach(TrustlistValidator::close);
+                throw new IllegalArgumentException("Duplicate trustlist validator URI: " + list.uri());
+            }
+        });
+        return Map.copyOf(validators);
+    }
+
+    @PreDestroy
+    public void closeTrustlistValidators() {
+        trustlistValidators.values().forEach(TrustlistValidator::close);
     }
 
     private String fetchTrustlist(URI uri) {
@@ -95,14 +118,17 @@ public class TrustlistService {
     }
 
     protected boolean checkJson602(URI uri, X509Certificate cert) {
-        return trustlistValidator.validate(uri, cert);
-    }
-
-    private static String find602ServiceName(ServiceInformation serviceInformation) {
-        if(serviceInformation == null || serviceInformation.serviceName() == null || serviceInformation.serviceName().isEmpty()) {
-            return "Unknown";
+        TrustlistValidator validator = trustlistValidators.get(uri);
+        if (validator == null) {
+            throw new VerificationException(ErrorCode.INVALID_REQUEST,
+                    "No validator is configured for ETSI TS 119 602 JSON trustlist %s".formatted(uri));
         }
-        return serviceInformation.serviceName().getFirst().getLocalisedValue();
+        try {
+            return validator.validate(cert, net.eidas2sandkasse.trustlist.TrustlistService.ISSUANCE);
+        } catch (TrustlistException e) {
+            throw new VerificationException(ErrorCode.INVALID_REQUEST,
+                    "Cannot validate certificate against ETSI TS 119 602 JSON trustlist %s".formatted(uri), e);
+        }
     }
 
     protected boolean checkXml612(URI uri, X509Certificate cert) {
