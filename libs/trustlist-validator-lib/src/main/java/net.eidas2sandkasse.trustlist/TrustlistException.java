@@ -1,7 +1,7 @@
 package net.eidas2sandkasse.trustlist;
 
 /**
- * The status of the trustlist check could not be determined: the list could not be fetched, invalid signature etc.
+ * Invalid configuration, or the trust status could not be determined: the list could not be fetched, invalid signature etc.
  */
 public class TrustlistException extends RuntimeException {
 
