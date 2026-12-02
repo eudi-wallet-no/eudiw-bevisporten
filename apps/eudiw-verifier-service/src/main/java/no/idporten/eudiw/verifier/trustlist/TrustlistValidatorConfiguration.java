@@ -7,15 +7,13 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 @Validated
 @ConfigurationProperties(
         prefix = "verifier-service.trustlist-validator-config")
 public record TrustlistValidatorConfiguration(
-        @DefaultValue("3s") Duration readTimeout,
-        @DefaultValue("3s") Duration connectTimeout,
-        @DefaultValue("true") boolean cacheEnabled,
-        @NotEmpty Map<Enum602, @Valid Config602> certificates
+        List<TrustlistConfiguration> trustlistConfiguration
 ) {
 }
