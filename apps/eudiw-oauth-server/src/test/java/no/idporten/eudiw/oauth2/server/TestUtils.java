@@ -1,5 +1,15 @@
 package no.idporten.eudiw.oauth2.server;
 
+import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.cert.X509CertificateHolder;
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
+import java.math.BigInteger;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.time.Instant;
+import java.util.Date;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -185,6 +195,21 @@ public class TestUtils {
      */
     public static X509Certificate statusListSignerCertificate() {
         return X509CertUtils.parse(Base64.getDecoder().decode("MIIBJjCBzKADAgECAgYBnhtoXDQwCgYIKoZIzj0EAwIwGjEYMBYGA1UEAwwPY2xpZW50LWF0dGVzdGVyMB4XDTI2MDUxMjA4NTgwNFoXDTI3MDMwODA4NTgwNFowGjEYMBYGA1UEAwwPY2xpZW50LWF0dGVzdGVyMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEHYcDXOZC5/+HkTQbLNchOVzURImyNIjBCxPxJ/bDq1dMtej4zvyx9DWRrfFDSJ+hLUWUlsLcy8cHgCa3eCOhlTAKBggqhkjOPQQDAgNJADBGAiEAgGImI4eYd52Qqq6Q4aa/H3sk3Jqj7hRKocmYLJ1IEUsCIQDL4qJBw6JHFnBX1vEDbxmWuR4inapgOcsv4WtP+YKpJA=="));
+    }
+
+    /**
+     * A self-signed certificate different from the client attester certificate.
+     */
+    public static X509Certificate selfSignedCertificate(String commonName) throws Exception {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
+        generator.initialize(256);
+        KeyPair keyPair = generator.generateKeyPair();
+        X500Name name = new X500Name("CN=" + commonName);
+        Instant now = Instant.now();
+        X509CertificateHolder holder = new JcaX509v3CertificateBuilder(name, BigInteger.valueOf(now.toEpochMilli()),
+                Date.from(now.minusSeconds(60)), Date.from(now.plusSeconds(3600)), name, keyPair.getPublic())
+                .build(new JcaContentSignerBuilder("SHA256withECDSA").build(keyPair.getPrivate()));
+        return new JcaX509CertificateConverter().getCertificate(holder);
     }
 
     public static TokenStatus tokenStatus(int status, X509Certificate signerCertificate) {

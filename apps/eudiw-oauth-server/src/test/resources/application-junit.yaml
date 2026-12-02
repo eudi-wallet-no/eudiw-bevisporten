@@ -5,6 +5,8 @@ spring:
 
 # EUDIW auth server
 oauth-authorization-server:
+  features:
+    wallet-provider-lote-enabled: false
 
   keystore:
     type: JKS
