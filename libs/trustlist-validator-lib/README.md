@@ -22,30 +22,28 @@ try (TrustlistValidator validator = new TrustlistValidator(
 }
 ```
 
-`TrustlistValidatorConfig` stores the signing certificate as PEM text and has a single constructor,
-so Spring can bind it directly from configuration without extra converters:
+`TrustlistValidatorConfig` has a single constructor, so application config can bind it directly from
+configuration files. Use `TrustlistValidatorConfig.certificateFromPem(...)` to convert a PEM certificate,
+for example in a Spring `Converter<String, X509Certificate>`:
 
 ```yaml
 wallet-provider-lote:
   list-type: WALLET_PROVIDERS
   uri: https://tillitsliste.eidas2sandkasse.dev/no_eidas2sandkasse_dev_wallet.jws
   cache-enabled: true
-  list-signing-certificate-pem: |
+  list-signing-certificate: |
     -----BEGIN CERTIFICATE-----
     ...
     -----END CERTIFICATE-----
 ```
 
-An invalid PEM is rejected when the configuration is created. Use `TrustlistValidatorConfig.of(...)`
-when you already have an `X509Certificate`.
-
 `TrustlistService` selects which services in the list are used as trust anchors: `ISSUANCE` for
 signers of PIDs or wallet attestations, `REVOCATION` for signers of revocation information such as
 status lists.
 
-A `false` result means the certificate was not trusted. Invalid configuration, and loading,
-signature, format and other indeterminate errors, throw `TrustlistException`. Missing required
-values throw `NullPointerException`. Close the validator when it is no longer needed.
+A `false` result means the certificate was not trusted. Invalid or missing configuration and
+arguments, and loading, signature, format and other indeterminate errors, throw
+`TrustlistException`. Close the validator when it is no longer needed.
 
 `TrustlistValidatorConfig` also controls connection and total request timeouts (default 3 and
 5 seconds when `null`) and HTTP caching. Caching follows response cache headers; cached responses

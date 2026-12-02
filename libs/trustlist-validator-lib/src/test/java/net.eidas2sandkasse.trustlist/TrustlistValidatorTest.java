@@ -29,40 +29,33 @@ class TrustlistValidatorTest {
     @Test
     @DisplayName("When the configuration is missing, then rejection is expected")
     void rejectsMissingConfig() {
-        assertThrows(NullPointerException.class, () -> new TrustlistValidator(null));
+        assertThrows(TrustlistException.class, () -> new TrustlistValidator(null));
     }
 
     @Test
     @DisplayName("When the list type, URI or signing certificate is invalid, then rejection is expected")
     void rejectsInvalidConfig() throws Exception {
         X509Certificate certificate = selfSignedCertificate();
-        assertThrows(NullPointerException.class, () -> TrustlistValidatorConfig.of(null, LIST_URI, certificate));
-        assertThrows(NullPointerException.class, () -> TrustlistValidatorConfig.of(TrustlistType.PID_PROVIDERS, LIST_URI, null));
+        assertThrows(TrustlistException.class, () -> TrustlistValidatorConfig.of(null, LIST_URI, certificate));
+        assertThrows(TrustlistException.class, () -> TrustlistValidatorConfig.of(TrustlistType.PID_PROVIDERS, LIST_URI, null));
         assertThrows(TrustlistException.class, () -> TrustlistValidatorConfig.of(TrustlistType.PID_PROVIDERS, URI.create("http://lote.junit.eidas2sandkasse.dev"), certificate));
         assertThrows(TrustlistException.class, () -> TrustlistValidatorConfig.of(TrustlistType.PID_PROVIDERS, null, certificate));
     }
 
     @Test
-    @DisplayName("When the signing certificate is given as PEM, then it is parsed")
-    void acceptsPemSigningCertificate() throws Exception {
+    @DisplayName("When a PEM certificate is converted, then the certificate is parsed")
+    void convertsPemCertificate() throws Exception {
         String pem = new String(getClass().getResourceAsStream("/eidas2sandkasse-lote-signing-cert.pem").readAllBytes(), StandardCharsets.US_ASCII);
-        var config = new TrustlistValidatorConfig(TrustlistType.WALLET_PROVIDERS, LIST_URI, pem, null, null, true);
-        assertEquals("CN=eidas2sandkasse-trustlist-systest", config.listSigningCertificate().getSubjectX500Principal().getName().split(",")[0]);
+        X509Certificate certificate = TrustlistValidatorConfig.certificateFromPem(pem);
+        assertEquals("CN=eidas2sandkasse-trustlist-systest", certificate.getSubjectX500Principal().getName().split(",")[0]);
     }
 
     @Test
-    @DisplayName("When the signing certificate is given as X509Certificate, then the same certificate is used")
-    void acceptsX509SigningCertificate() throws Exception {
-        X509Certificate certificate = selfSignedCertificate();
-        assertEquals(certificate, TrustlistValidatorConfig.of(TrustlistType.PID_PROVIDERS, LIST_URI, certificate).listSigningCertificate());
-    }
-
-    @Test
-    @DisplayName("When the signing certificate PEM is invalid, then rejection is expected")
+    @DisplayName("When the PEM certificate is missing or invalid, then rejection is expected")
     void rejectsInvalidPem() {
-        assertThrows(NullPointerException.class, () -> new TrustlistValidatorConfig(TrustlistType.PID_PROVIDERS, LIST_URI, null, null, null, true));
-        assertThrows(TrustlistException.class, () -> new TrustlistValidatorConfig(TrustlistType.PID_PROVIDERS, LIST_URI, "", null, null, true));
-        assertThrows(TrustlistException.class, () -> new TrustlistValidatorConfig(TrustlistType.PID_PROVIDERS, LIST_URI, "-----BEGIN CERTIFICATE-----\nnot a certificate\n-----END CERTIFICATE-----", null, null, true));
+        assertThrows(TrustlistException.class, () -> TrustlistValidatorConfig.certificateFromPem(null));
+        assertThrows(TrustlistException.class, () -> TrustlistValidatorConfig.certificateFromPem(""));
+        assertThrows(TrustlistException.class, () -> TrustlistValidatorConfig.certificateFromPem("-----BEGIN CERTIFICATE-----\nnot a certificate\n-----END CERTIFICATE-----"));
     }
 
     @Test
@@ -71,6 +64,8 @@ class TrustlistValidatorTest {
         X509Certificate certificate = selfSignedCertificate();
         try (var validator = new TrustlistValidator(TrustlistValidatorConfig.of(TrustlistType.PID_PROVIDERS, LIST_URI, certificate))) {
             assertThrows(TrustlistException.class, () -> validator.validate(List.of(), TrustlistService.ISSUANCE));
+            assertThrows(TrustlistException.class, () -> validator.validate((X509Certificate) null, TrustlistService.ISSUANCE));
+            assertThrows(TrustlistException.class, () -> validator.validate(certificate, null));
         }
     }
 

@@ -11,6 +11,12 @@ public class TrustlistException extends RuntimeException {
 
     public TrustlistException(String message) {
         super(message);
+    }
 
+    static <T> T requireNonNull(T value, String message) {
+        if (value == null) {
+            throw new TrustlistException(message);
+        }
+        return value;
     }
 }
