@@ -10,6 +10,7 @@ import com.nimbusds.jose.util.Base64;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import net.eidas2sandkasse.tsl.TokenStatusListValidator;
+import no.idporten.eudiw.issuer.issuance.preauth.FeatureSwitches;
 import no.idporten.eudiw.issuer.config.CredentialIssuerServerProperties;
 import no.idporten.eudiw.issuer.config.CredentialIssuerTenant;
 import no.idporten.eudiw.issuer.credentials.configurations.ExtendedCredentialConfiguration;
@@ -58,6 +59,9 @@ public class ProofServiceTest {
 
     @Mock
     TokenStatusListValidator tokenStatusListValidator;
+
+    @Spy
+    FeatureSwitches featureSwitches = new FeatureSwitches();
 
     @InjectMocks
     ProofService proofService;
@@ -360,6 +364,19 @@ public class ProofServiceTest {
                         junitCredentialConfigurationWithKeyAttestationRequirements(),
                         createAttestationProofs(keyAttestation)));
         assertEquals("Invalid key attestation.  Unsupported key storage.", e.getErrorDescription());
+    }
+
+    @DisplayName("then unsupported key storage and user authentication are accepted when the feature is disabled")
+    @Test
+    void shouldAcceptUnsupportedKeyStorageAndUserAuthenticationWhenFeatureDisabled() throws Exception {
+        featureSwitches.setKeyAttestationRequirementsEnabled(false);
+        givenKeyStorageStatusIsValid();
+        String jwtProof = createKeyAttestationProof(List.of("iso_18045_basic"), List.of("iso_18045_basic"));
+
+        BindingKeys bindingKeys = proofService.validateProofs(
+                junitIssuerTenant(), junitCredentialConfigurationWithKeyAttestationRequirements(), createJWTProofs(jwtProof));
+
+        assertTrue(bindingKeys.keys().getFirst().isAttested());
     }
 
     @DisplayName("then an key attestation with any key storage or user authentication is accepted if none is required")

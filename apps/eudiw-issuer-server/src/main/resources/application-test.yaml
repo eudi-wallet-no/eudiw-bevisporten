@@ -17,6 +17,7 @@ credential-issuer-server:
   features:
     revocation-v2-rich-result:
       enabled: true
+    key-attestation-requirements-enabled: false
   credential-issuer: https://utsteder.test.eidas2sandkasse.net
   authorization-servers:
     - id: auth-eidas2sandkasse
