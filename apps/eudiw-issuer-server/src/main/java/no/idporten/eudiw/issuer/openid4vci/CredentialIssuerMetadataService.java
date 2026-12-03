@@ -205,12 +205,8 @@ public class CredentialIssuerMetadataService {
 
     private static ProofTypes createProofTypes(CredentialIssuerServerProperties credentialIssuerProperties,
                                                ExtendedCredentialConfiguration credentialConfiguration) {
-        List<String> keyStorage = credentialConfiguration.getKeyStorage() != null
-                ? credentialConfiguration.getKeyStorage()
-                : credentialIssuerProperties.getAttestationKeyStorage();
-        List<String> userAuthentication = credentialConfiguration.getUserAuthentication() != null
-                ? credentialConfiguration.getUserAuthentication()
-                : credentialIssuerProperties.getAttestationUserAuthentication();
+        List<String> keyStorage = credentialConfiguration.getKeyStorage();
+        List<String> userAuthentication = credentialConfiguration.getUserAuthentication();
         boolean keyAttestationsRequired =
                 (CollectionUtils.isNotEmpty(keyStorage) || CollectionUtils.isNotEmpty(userAuthentication))
                 || credentialConfiguration.getKeyAttestationsRequired() != null && credentialConfiguration.getKeyAttestationsRequired()
