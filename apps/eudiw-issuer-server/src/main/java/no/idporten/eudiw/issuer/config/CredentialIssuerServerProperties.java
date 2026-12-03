@@ -32,8 +32,6 @@ public class CredentialIssuerServerProperties implements InitializingBean {
     @NotEmpty
     private List<@NotNull String> proofSigningAlgorithms;
     private boolean keyAttestationsRequired;
-    private List<@NotNull String> attestationKeyStorage;
-    private List<@NotNull String> attestationUserAuthentication;
     @Valid
     @NotNull
     private CredentialSigningAlgorithms credentialSigningAlgorithms;
