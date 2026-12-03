@@ -6,6 +6,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.Singular;
 import net.eidas2sandkasse.tsl.TokenStatusListValidator;
+import net.eidas2sandkasse.trustlist.TrustlistValidator;
 import no.idporten.eudiw.oauth2.server.audit.NullAuditLogger;
 import no.idporten.eudiw.oauth2.server.audit.OpenIDConnectAuditLogger;
 import no.idporten.eudiw.oauth2.server.cache.OpenIDConnectCache;
@@ -192,6 +193,12 @@ public final class OAuth2ServerConfiguration {
      * Validator for token status lists, used to check client_status in wallet instance attestations.
      */
     private TokenStatusListValidator tokenStatusListValidator;
+
+    /**
+     * Wallet providers list for the wallet instance attestation signer and the client_status list signer.
+     * Trust list checks are skipped when not set.
+     */
+    private TrustlistValidator walletProviderLoteValidator;
 
     /**
      * Private key used to sign tokens.

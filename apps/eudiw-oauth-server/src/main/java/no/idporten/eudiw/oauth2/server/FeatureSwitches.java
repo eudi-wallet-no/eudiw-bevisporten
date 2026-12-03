@@ -17,6 +17,7 @@ public class FeatureSwitches implements InitializingBean {
 
     private boolean allowRealPersonIdentifiers = true;
     private boolean allowSyntheticPersonIdentifiers = false;
+    private boolean walletProviderLoteEnabled = true;
 
     @Override
     public void afterPropertiesSet() throws Exception {
