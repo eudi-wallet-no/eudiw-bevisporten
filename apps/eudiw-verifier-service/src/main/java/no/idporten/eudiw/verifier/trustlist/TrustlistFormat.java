@@ -6,5 +6,5 @@ package no.idporten.eudiw.verifier.trustlist;
 public enum TrustlistFormat {
     ETSI_612_XML,
     ETSI_602_XML,
-    ETSI_602_JSON
+    ETSI_602_JSON,
 }

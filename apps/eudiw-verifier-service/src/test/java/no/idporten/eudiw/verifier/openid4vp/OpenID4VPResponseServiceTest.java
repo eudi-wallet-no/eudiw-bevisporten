@@ -20,9 +20,8 @@ import no.idporten.eudiw.verifier.openid4vp.validation.ValidationStatus;
 import no.idporten.eudiw.verifier.openid4vp.validation.ValidationType;
 import no.idporten.eudiw.verifier.statuslist.StatuslistEntry;
 import no.idporten.eudiw.verifier.statuslist.TokenStatuslistService;
-import no.idporten.eudiw.verifier.trustlist.TrustlistFormat;
-import no.idporten.eudiw.verifier.trustlist.TrustlistReference;
 import no.idporten.eudiw.verifier.trustlist.TrustlistService;
+import no.idporten.eudiw.verifier.trustlist.TrustlistValidators;
 import no.idporten.eudiw.verifier.trustlist.TrustlistsProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -52,23 +51,13 @@ class OpenID4VPResponseServiceTest {
     private static final String TRANSACTION_ID = "transaction-id";
     private static final String STATE = "state";
     private static final String PID_VCT = "urn:eudi:pid:1";
-    private static final TrustlistReference PID_TRUSTLIST = new TrustlistReference(
-            "pid",
-            URI.create("https://tillitsliste.test.eidas2sandkasse.net/no_eidas2sandkasse_test_pid.jws"), TrustlistFormat.ETSI_602_JSON);
-    private static final TrustlistReference WEBUILD_TRUSTLIST = new TrustlistReference(
-            "webuild",
-            URI.create("https://trustlist.webuild.jwt"), TrustlistFormat.ETSI_602_JSON);
-    private static final TrustlistReference ATTESTATION_TRUSTLIST = new TrustlistReference(
-            "attestation",
-            URI.create("https://tillitsliste.test.eidas2sandkasse.net/no_eidas2sandkasse_test_tsl.xtsl"), TrustlistFormat.ETSI_612_XML);
-    private static final List<TrustlistReference> PID_TRUSTLISTS = List.of(PID_TRUSTLIST, WEBUILD_TRUSTLIST);
-    private static final List<TrustlistReference> ATTESTATION_TRUSTLISTS = List.of(ATTESTATION_TRUSTLIST);
     private static final String PID_DOC_TYPE = "eu.europa.ec.eudi.pid.1";
 
     @Mock VerificationTransactionService verificationService;
     @Mock TokenStatuslistService tokenStatuslistService;
     @Mock TrustlistService trustlistService;
     @Mock TrustlistsProperties trustlistsProperties;
+    @Mock TrustlistValidators trustlistValidators;
     @Mock SdJwtCredentialVerifier sdJwtVerifier;
     @Mock MdocCredentialVerifier mdocVerifier;
     @Mock X509Certificate certificate;
@@ -81,9 +70,7 @@ class OpenID4VPResponseServiceTest {
     @BeforeEach
     void setUp() throws Exception {
         service = new OpenID4VPResponseService(
-                verificationService, tokenStatuslistService, trustlistService, trustlistsProperties, auditService, sdJwtVerifier, mdocVerifier);
-        lenient().when(trustlistsProperties.getPidTrustlists()).thenReturn(PID_TRUSTLISTS);
-        lenient().when(trustlistsProperties.getAttestationTrustlists()).thenReturn(ATTESTATION_TRUSTLISTS);
+                verificationService, tokenStatuslistService, trustlistService, trustlistsProperties, auditService, sdJwtVerifier, mdocVerifier, trustlistValidators);
         client = new ClientApplication();
         client.setId("client");
         encryptionKey = new ECKeyGenerator(Curve.P_256)
@@ -495,8 +482,7 @@ class OpenID4VPResponseServiceTest {
         when(mdocVerifier.verify(eq("mdoc-token"), eq(transaction.getDcqlQuery().getCredentials().getFirst()), eq(transaction)))
                 .thenReturn(verification(CredentialFormat.MSO_MDOC, PID_DOC_TYPE, Map.of("family_name", "Nordmann"),
                         certificate, null, ValidationStatus.VALID));
-        when(trustlistService.checkIfCertificateFromJwsHeaderIsOnTrustlist(certificate, PID_TRUSTLISTS))
-                .thenReturn(ValidationStatus.VALID);
+        when(trustlistValidators.isTrustedPid(certificate)).thenReturn(true);
         when(tokenStatuslistService.getValidationDetail(ValidationStatus.NOT_APPLICABLE)).thenReturn("no status");
         when(trustlistService.getValidationDetail(ValidationStatus.VALID)).thenReturn("trusted");
 
@@ -522,8 +508,7 @@ class OpenID4VPResponseServiceTest {
         when(verificationService.getVerificationTransaction(client, TRANSACTION_ID)).thenReturn(transaction);
         when(sdJwtVerifier.verify(eq("sd-token"), any(), eq(transaction)))
                 .thenReturn(verification(CredentialFormat.DC_SD_JWT, PID_VCT, Map.of(), certificate, null, ValidationStatus.INVALID));
-        when(trustlistService.checkIfCertificateFromJwsHeaderIsOnTrustlist(certificate, PID_TRUSTLISTS))
-                .thenReturn(ValidationStatus.VALID);
+        when(trustlistValidators.isTrustedPid(certificate)).thenReturn(true);
 
         service.receiveResponse(client, TRANSACTION_ID,
                 encrypted(validPayload(Map.of("pid", List.of("sd-token")))));
@@ -563,8 +548,7 @@ class OpenID4VPResponseServiceTest {
         when(tokenStatuslistService.lookupStatusFromTokenStatuslist(
                 URI.create("https://status.example/list"), 7))
                 .thenReturn(ValidationStatus.INVALID);
-        when(trustlistService.checkIfCertificateFromJwsHeaderIsOnTrustlist(certificate, PID_TRUSTLISTS))
-                .thenReturn(ValidationStatus.VALID);
+        when(trustlistValidators.isTrustedPid(certificate)).thenReturn(true);
 
         service.receiveResponse(client, TRANSACTION_ID,
                 encrypted(validPayload(Map.of("pid", List.of("sd-token")))));
@@ -595,8 +579,7 @@ class OpenID4VPResponseServiceTest {
                 encrypted(validPayload(Map.of("pid", List.of("sd-token")))));
 
         assertTrue(persistedCredential("pid").valid());
-        verify(trustlistService)
-                .checkIfCertificateFromJwsHeaderIsOnTrustlist(any(X509Certificate.class), eq(PID_TRUSTLISTS));
+        verify(trustlistValidators).isTrustedPid(any(X509Certificate.class));
     }
 
     @Test
@@ -617,14 +600,14 @@ class OpenID4VPResponseServiceTest {
         when(verificationService.getVerificationTransaction(client, TRANSACTION_ID)).thenReturn(transaction);
         when(mdocVerifier.verify(eq("mdoc-token"), any(), eq(transaction)))
                 .thenReturn(verification(CredentialFormat.MSO_MDOC, docType, Map.of(), certificate, null, ValidationStatus.VALID));
-        when(trustlistService.checkIfCertificateFromJwsHeaderIsOnTrustlist(certificate, ATTESTATION_TRUSTLISTS))
+        when(trustlistService.check612XmlListForCertificate(certificate))
                 .thenReturn(ValidationStatus.VALID);
 
         service.receiveResponse(client, TRANSACTION_ID,
                 encrypted(validPayload(Map.of("attestation", List.of("mdoc-token")))));
 
         assertTrue(persistedCredential("attestation").valid());
-        verify(trustlistService).checkIfCertificateFromJwsHeaderIsOnTrustlist(certificate, ATTESTATION_TRUSTLISTS);
+        verify(trustlistService).check612XmlListForCertificate(certificate);
     }
 
     @ParameterizedTest
@@ -685,14 +668,14 @@ class OpenID4VPResponseServiceTest {
         when(verificationService.getVerificationTransaction(client, TRANSACTION_ID)).thenReturn(transaction);
         when(sdJwtVerifier.verify(eq("sd-token"), any(), eq(transaction)))
                 .thenReturn(verification(CredentialFormat.DC_SD_JWT, vct, Map.of(), certificate, null, ValidationStatus.VALID));
-        when(trustlistService.checkIfCertificateFromJwsHeaderIsOnTrustlist(certificate, ATTESTATION_TRUSTLISTS))
+        when(trustlistService.check612XmlListForCertificate(certificate))
                 .thenReturn(ValidationStatus.VALID);
 
         service.receiveResponse(client, TRANSACTION_ID,
                 encrypted(validPayload(Map.of("pid", List.of("sd-token")))));
 
         assertTrue(persistedCredential("pid").valid());
-        verify(trustlistService).checkIfCertificateFromJwsHeaderIsOnTrustlist(certificate, ATTESTATION_TRUSTLISTS);
+        verify(trustlistService).check612XmlListForCertificate(certificate);
     }
 
     @Test
@@ -748,8 +731,7 @@ class OpenID4VPResponseServiceTest {
 
     private void preparePresentation(String format, String token, VerificationTransaction transaction, ValidationStatus status, String vct) {
         X509Certificate presentationCertificate = mock(X509Certificate.class);
-        when(trustlistService.checkIfCertificateFromJwsHeaderIsOnTrustlist(presentationCertificate, PID_TRUSTLISTS))
-                .thenReturn(ValidationStatus.VALID);
+        when(trustlistValidators.isTrustedPid(presentationCertificate)).thenReturn(true);
         CredentialFormat credentialFormat = CredentialFormat.fromString(format);
         String type = credentialFormat == CredentialFormat.MSO_MDOC ? PID_DOC_TYPE : vct;
         CredentialVerifier verifier = credentialFormat == CredentialFormat.MSO_MDOC ? mdocVerifier : sdJwtVerifier;
@@ -770,8 +752,7 @@ class OpenID4VPResponseServiceTest {
         when(mdocVerifier.verify(eq("mdoc-token"), any(), eq(transaction)))
                 .thenReturn(verification(CredentialFormat.MSO_MDOC, PID_DOC_TYPE, Map.of(), certificate,
                         new StatuslistEntry(idx, URI.create("https://status.example/list")), ValidationStatus.VALID));
-        when(trustlistService.checkIfCertificateFromJwsHeaderIsOnTrustlist(certificate, PID_TRUSTLISTS))
-                .thenReturn(ValidationStatus.VALID);
+        when(trustlistValidators.isTrustedPid(certificate)).thenReturn(true);
         if (idx.matches("-?\\d{1,10}")) {
             try {
                 when(tokenStatuslistService.lookupStatusFromTokenStatuslist(

@@ -41,8 +41,6 @@ import java.security.cert.X509Certificate;
 import java.text.ParseException;
 import java.util.List;
 
-@SpringBootTest
-@ActiveProfiles("junit")
 @DisplayName("When checking trustlists, then certificate trust is expected to be verified")
 class TrustlistServiceTest {
 
@@ -107,7 +105,6 @@ class TrustlistServiceTest {
 
     private MockRestServiceServer mockServer;
 
-    @Autowired
     private TrustlistsProperties trustlistProperties;
 
     private final Certificates certificates = new Certificates();
@@ -121,6 +118,8 @@ class TrustlistServiceTest {
         RestClient.Builder builder = RestClient.builder();
         mockServer = MockRestServiceServer.bindTo(builder).build();
         RestClient restclient = builder.build();
+        trustlistProperties = Mockito.mock(TrustlistsProperties.class);
+        Mockito.when(trustlistProperties.attestations()).thenReturn(XMLTRUSTLISTURL);
         trustlistValidator = Mockito.mock(TrustlistValidator.class);
         validators = Mockito.mock(TrustlistValidators.class);
         Mockito.lenient().when(validators.get("eidas2sandkasse-pid")).thenReturn(trustlistValidator);
@@ -190,7 +189,7 @@ class TrustlistServiceTest {
         mockServer.expect(requestTo(XMLTRUSTLISTURL))
                 .andRespond(withSuccess(getXmlTrustlist(), MediaType.parseMediaType(APPLICATION_ETSI_TSL_XML)));
         X509Certificate cert = X509CertUtils.parse(BEGIN_CERTIFICATE + certificates.getBevisportenCertificate() + END_CERTIFICATE);
-        ValidationStatus result = trustlistService.checkIfCertificateFromJwsHeaderIsOnTrustlist(cert);
+        ValidationStatus result = trustlistService.check612XmlListForCertificate(cert);
         assertEquals(ValidationStatus.VALID, result);
     }
 
@@ -200,7 +199,7 @@ class TrustlistServiceTest {
         mockServer.expect(requestTo(XMLTRUSTLISTURL))
                 .andRespond(withSuccess(getXmlTrustlist(), MediaType.parseMediaType(APPLICATION_ETSI_TSL_XML)));
         X509Certificate cert = X509CertUtils.parse(BEGIN_CERTIFICATE + certificates.getSecondBevisporten() + END_CERTIFICATE);
-        ValidationStatus result = trustlistService.checkIfCertificateFromJwsHeaderIsOnTrustlist(cert);
+        ValidationStatus result = trustlistService.check612XmlListForCertificate(cert);
         assertEquals(ValidationStatus.VALID, result);
     }
 
@@ -210,7 +209,7 @@ class TrustlistServiceTest {
         mockServer.expect(requestTo(XMLTRUSTLISTURL))
                 .andRespond(withSuccess(getXmlTrustlist(), MediaType.parseMediaType(APPLICATION_ETSI_TSL_XML)));
         X509Certificate cert = X509CertUtils.parse(BEGIN_CERTIFICATE + certificates.certificateThatIsNotOnTrustlist() + END_CERTIFICATE);
-        ValidationStatus result = trustlistService.checkIfCertificateFromJwsHeaderIsOnTrustlist(cert);
+        ValidationStatus result = trustlistService.check612XmlListForCertificate(cert);
         assertEquals(ValidationStatus.INVALID, result);
     }
 
@@ -254,53 +253,6 @@ class TrustlistServiceTest {
     }
 
     @Test
-    @DisplayName("When checking a JSON trustlist, then the validator configured for that list is used")
-    void checksJsonTrustlistWithItsConfiguredValidator() {
-        X509Certificate signer = X509CertUtils.parse(ROMANIAN_PID_DOCUMENT_SIGNER);
-        Mockito.when(trustlistValidator.validate(signer, net.eidas2sandkasse.trustlist.TrustlistService.ISSUANCE)).thenReturn(true);
-
-        assertTrue(trustlistService.checkJson602(JSONTRUSTLIST, signer));
-        Mockito.verify(trustlistValidator).validate(signer, net.eidas2sandkasse.trustlist.TrustlistService.ISSUANCE);
-    }
-
-    @Test
-    @DisplayName("When the first JSON list does not match, then the second list is checked")
-    void checksNextConfiguredValidator() {
-        X509Certificate signer = X509CertUtils.parse(ROMANIAN_PID_DOCUMENT_SIGNER);
-        TrustlistValidator second = Mockito.mock(TrustlistValidator.class);
-        Mockito.when(validators.get("webuild-pid")).thenReturn(second);
-        Mockito.when(second.validate(signer, net.eidas2sandkasse.trustlist.TrustlistService.ISSUANCE)).thenReturn(true);
-
-        assertEquals(ValidationStatus.VALID,
-                trustlistService.checkIfCertificateFromJwsHeaderIsOnTrustlist(signer, List.of(JSONTRUSTLIST, JWTTRUSTLIST)));
-        Mockito.verify(trustlistValidator).validate(signer, net.eidas2sandkasse.trustlist.TrustlistService.ISSUANCE);
-        Mockito.verify(second).validate(signer, net.eidas2sandkasse.trustlist.TrustlistService.ISSUANCE);
-    }
-
-    @Test
-    @DisplayName("When the first JSON list matches, then later lists are not checked")
-    void stopsAfterFirstMatch() {
-        X509Certificate signer = X509CertUtils.parse(ROMANIAN_PID_DOCUMENT_SIGNER);
-        Mockito.when(trustlistValidator.validate(signer, net.eidas2sandkasse.trustlist.TrustlistService.ISSUANCE)).thenReturn(true);
-
-        assertEquals(ValidationStatus.VALID,
-                trustlistService.checkIfCertificateFromJwsHeaderIsOnTrustlist(signer, List.of(JSONTRUSTLIST, JWTTRUSTLIST)));
-        Mockito.verify(validators, Mockito.never()).get("webuild-pid");
-    }
-
-    @Test
-    @DisplayName("When the first list cannot be validated, then validation fails without checking later lists")
-    void propagatesListValidationFailure() {
-        X509Certificate signer = X509CertUtils.parse(ROMANIAN_PID_DOCUMENT_SIGNER);
-        Mockito.when(trustlistValidator.validate(signer, net.eidas2sandkasse.trustlist.TrustlistService.ISSUANCE))
-                .thenThrow(new TrustlistException("Invalid signature"));
-
-        assertThrows(VerificationException.class,
-                () -> trustlistService.checkIfCertificateFromJwsHeaderIsOnTrustlist(signer, List.of(JSONTRUSTLIST, JWTTRUSTLIST)));
-        Mockito.verify(validators, Mockito.never()).get("webuild-pid");
-    }
-
-    @Test
     @DisplayName("testCheckXML612")
     void testCheckXML612() {
         mockServer.expect(requestTo(XMLTRUSTLISTURL))
@@ -308,8 +260,8 @@ class TrustlistServiceTest {
 
         ValueCertificate certificate = new ValueCertificate(certificates.getSecondBevisporten());
         X509Certificate cert = certificate.getCertificateAsX509Object();
-        boolean check = trustlistService.checkXml612(XMLTRUSTLISTURL, cert);
-        assertTrue(check);
+        ValidationStatus check = trustlistService.checkXml612(XMLTRUSTLISTURL, cert);
+        assertEquals(ValidationStatus.VALID, check);
     }
 
 //    @Test
@@ -357,15 +309,4 @@ class TrustlistServiceTest {
         assertFalse(check);
     }
 
-    @Test
-    @DisplayName("that checkIfCertificateFromJwsHeaderIsOnTrustlist dispatches .xml URLs to the ETSI TS 119 602 XML check")
-    void checkCertificateAgainstXml602Trustlist() {
-        mockServer.expect(requestTo(XMLWEBUILDPIDTRUSTLISTURL))
-                .andRespond(withSuccess(getXmlWebuildPidTrustlist(), MediaType.parseMediaType(APPLICATION_ETSI_TSL_XML)));
-
-        X509Certificate cert = X509CertUtils.parse(BEGIN_CERTIFICATE + certificates.webuildPidDigdirCertificate() + END_CERTIFICATE);
-        ValidationStatus result = trustlistService.checkIfCertificateFromJwsHeaderIsOnTrustlist(cert, List.of(XMLWEBUILDPIDTRUSTLIST));
-
-        assertEquals(ValidationStatus.VALID, result);
-    }
 }

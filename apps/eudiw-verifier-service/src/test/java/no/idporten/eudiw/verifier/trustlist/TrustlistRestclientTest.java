@@ -57,7 +57,7 @@ public class TrustlistRestclientTest {
     @DisplayName("and requesting a trustlist XML then request should include trustlist+xml accept header and response should be parsed successfully")
     void restClientShouldIncludeTrustlistXmlAcceptHeader() {
 
-        URI xmlTrustlist = trustlistProperties.getAttestationTrustlists().getFirst().uri();
+        URI xmlTrustlist = trustlistProperties.attestations();
         mockServerXml.expect(requestTo(xmlTrustlist))
                 .andExpect(header(HttpHeaders.ACCEPT, TRUSTLIST_MEDIA_TYPE_XML))
                 .andRespond(withSuccess(getXmlTrustlist(),
