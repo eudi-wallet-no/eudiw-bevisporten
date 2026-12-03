@@ -5,6 +5,7 @@ import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.ECDSASigner;
 import com.nimbusds.jose.jwk.Curve;
+import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import com.nimbusds.jose.util.X509CertUtils;
 import com.nimbusds.jwt.JWT;
@@ -24,11 +25,22 @@ import no.idporten.eudiw.issuer.credentials.configurations.ExtendedCredentialMet
 import no.idporten.eudiw.issuer.credentials.types.ClaimDataType;
 import no.idporten.eudiw.issuer.issuance.preauth.IssuanceTransactionId;
 import no.idporten.eudiw.issuer.openid4vci.metadata.Display;
+import no.idporten.eudiw.issuer.openid4vci.proofs.AttestedKeys;
 import no.idporten.eudiw.issuer.openid4vci.proofs.BindingKeys;
+import no.idporten.eudiw.issuer.openid4vci.proofs.KeyAttestation;
+import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
+import org.bouncycastle.operator.OperatorCreationException;
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 
+import java.math.BigInteger;
 import java.net.URI;
+import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
+import java.time.Instant;
 import java.util.Base64;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
@@ -62,6 +74,16 @@ public class TestData {
                         List.of(new ExtendedClaimsDescription(null, "c", ClaimDataType.STRING, Map.of("no", "c1"), true, ".*"))))
                 .credentialIssuerContext(new CredentialIssuerContext())
                 .build();
+    }
+
+    /**
+     * Credential configuration for junit tests requiring key attestations with high or moderate key storage and user authentication.
+     */
+    public static ExtendedCredentialConfiguration junitCredentialConfigurationWithKeyAttestationRequirements() {
+        ExtendedCredentialConfiguration credentialConfiguration = junitCredentialConfiguration();
+        credentialConfiguration.setKeyStorage(List.of("iso_18045_high", "iso_18045_moderate"));
+        credentialConfiguration.setUserAuthentication(List.of("iso_18045_high", "iso_18045_moderate"));
+        return credentialConfiguration;
     }
 
     public static ExtendedCredentialConfiguration credentialConfigurationFromClasspath(String uri) {
@@ -107,7 +129,7 @@ public class TestData {
                 .claim("client_status", Map.of(
                         "status", Map.of("status_list", Map.of(
                                 "idx", 1337,
-                                "uri", "https://junit-wallet-provider.example/wia-statuslists/42")),
+                                "uri", "https://wallet-provider.junit.eidas2sandkasse.dev/wia-statuslists/42")),
                         "exp", 4102444800L))
                 .build());
     }
@@ -133,6 +155,26 @@ public class TestData {
     }
 
     /**
+     * Binding keys from two proofs attested by the same key attestation.
+     */
+    public static BindingKeys attestedBindingKeys() {
+        KeyAttestation keyAttestation = new KeyAttestation(keyAttestationJwt(new JWTClaimsSet.Builder()
+                .claim("key_storage", List.of("iso_18045_high"))
+                .claim("user_authentication", List.of("iso_18045_moderate"))
+                .claim("certification", "https://certification.junit.eidas2sandkasse.dev/wscd/1337")
+                .claim("attested_keys", List.of(ecKey().toPublicJWK().toJSONObject()))
+                .claim("key_storage_status", Map.of(
+                        "status", Map.of("status_list", Map.of(
+                                "idx", 4711,
+                                "uri", "https://wallet-provider.junit.eidas2sandkasse.dev/ka-statuslists/7")),
+                        "exp", 4102444800L))
+                .build()));
+        return new BindingKeys(List.of(
+                new AttestedKeys(List.of(), keyAttestation),
+                new AttestedKeys(List.of(), keyAttestation)));
+    }
+
+    /**
      * A signed key attestation with the given claims.
      */
     public static SignedJWT keyAttestationJwt(JWTClaimsSet claims) {
@@ -142,10 +184,42 @@ public class TestData {
     private static SignedJWT signedJwt(JWTClaimsSet claims) {
         try {
             SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.ES256), claims);
-            jwt.sign(new ECDSASigner(new ECKeyGenerator(Curve.P_256).generate()));
+            jwt.sign(new ECDSASigner(ecKey()));
             return jwt;
         } catch (JOSEException e) {
             throw new IllegalStateException("Failed to create signed JWT", e);
+        }
+    }
+
+    /**
+     * A new P-256 EC key pair.
+     */
+    public static ECKey ecKey() {
+        try {
+            return new ECKeyGenerator(Curve.P_256).generate();
+        } catch (JOSEException e) {
+            throw new IllegalStateException("Failed to generate EC key", e);
+        }
+    }
+
+    /**
+     * A self-signed certificate for the key, valid for a few minutes.
+     */
+    public static X509Certificate selfSignedCertificate(ECKey key) {
+        try {
+            Instant now = Instant.now();
+            X500Name subject = new X500Name("CN=Junit Test");
+            var certificateBuilder = new JcaX509v3CertificateBuilder(
+                    subject,
+                    BigInteger.ONE,
+                    Date.from(now.minusSeconds(60)),
+                    Date.from(now.plusSeconds(300)),
+                    subject,
+                    key.toECPublicKey());
+            var contentSigner = new JcaContentSignerBuilder("SHA256withECDSA").build(key.toECPrivateKey());
+            return new JcaX509CertificateConverter().getCertificate(certificateBuilder.build(contentSigner));
+        } catch (JOSEException | OperatorCreationException | CertificateException e) {
+            throw new IllegalStateException("Failed to create self-signed certificate", e);
         }
     }
 

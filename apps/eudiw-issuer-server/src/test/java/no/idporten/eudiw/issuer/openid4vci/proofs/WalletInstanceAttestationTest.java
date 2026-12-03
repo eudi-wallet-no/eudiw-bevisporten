@@ -42,7 +42,7 @@ class WalletInstanceAttestationTest {
 
         assertEquals(
                 new AttestationStatus(
-                        new StatusList(1337, URI.create("https://junit-wallet-provider.example/wia-statuslists/42")),
+                        new StatusList(1337, URI.create("https://wallet-provider.junit.eidas2sandkasse.dev/wia-statuslists/42")),
                         new Date(4102444800000L)),
                 walletInstanceAttestation.clientStatus());
     }

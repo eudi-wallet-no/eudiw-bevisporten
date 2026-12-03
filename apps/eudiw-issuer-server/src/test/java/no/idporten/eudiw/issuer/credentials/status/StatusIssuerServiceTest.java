@@ -220,7 +220,7 @@ public class StatusIssuerServiceTest {
         verify(credentialStatusService).storeAttestationStatus(
                 junitIssuerTenant(),
                 transactionId,
-                List.of(new StatusEntry(1337, URI.create("https://junit-wallet-provider.example/wia-statuslists/42"))),
+                List.of(new StatusEntry(1337, URI.create("https://wallet-provider.junit.eidas2sandkasse.dev/wia-statuslists/42"))),
                 List.of(new StatusEntry(4711, URI.create("https://wallet-provider.junit.eidas2sandkasse.dev/ka-statuslists/7"))));
     }
 
