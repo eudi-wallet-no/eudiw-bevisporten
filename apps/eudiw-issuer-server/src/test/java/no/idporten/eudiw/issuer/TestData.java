@@ -25,7 +25,9 @@ import no.idporten.eudiw.issuer.credentials.configurations.ExtendedCredentialMet
 import no.idporten.eudiw.issuer.credentials.types.ClaimDataType;
 import no.idporten.eudiw.issuer.issuance.preauth.IssuanceTransactionId;
 import no.idporten.eudiw.issuer.openid4vci.metadata.Display;
+import no.idporten.eudiw.issuer.openid4vci.proofs.AttestedKeys;
 import no.idporten.eudiw.issuer.openid4vci.proofs.BindingKeys;
+import no.idporten.eudiw.issuer.openid4vci.proofs.KeyAttestation;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
@@ -150,6 +152,26 @@ public class TestData {
                                 "uri", "https://wallet-provider.junit.eidas2sandkasse.dev/ka-statuslists/7")),
                         "exp", 4102444800L))
                 .build());
+    }
+
+    /**
+     * Binding keys from two proofs attested by the same key attestation.
+     */
+    public static BindingKeys attestedBindingKeys() {
+        KeyAttestation keyAttestation = new KeyAttestation(keyAttestationJwt(new JWTClaimsSet.Builder()
+                .claim("key_storage", List.of("iso_18045_high"))
+                .claim("user_authentication", List.of("iso_18045_moderate"))
+                .claim("certification", "https://certification.junit.eidas2sandkasse.dev/wscd/1337")
+                .claim("attested_keys", List.of(ecKey().toPublicJWK().toJSONObject()))
+                .claim("key_storage_status", Map.of(
+                        "status", Map.of("status_list", Map.of(
+                                "idx", 4711,
+                                "uri", "https://wallet-provider.junit.eidas2sandkasse.dev/ka-statuslists/7")),
+                        "exp", 4102444800L))
+                .build()));
+        return new BindingKeys(List.of(
+                new AttestedKeys(List.of(), keyAttestation),
+                new AttestedKeys(List.of(), keyAttestation)));
     }
 
     /**

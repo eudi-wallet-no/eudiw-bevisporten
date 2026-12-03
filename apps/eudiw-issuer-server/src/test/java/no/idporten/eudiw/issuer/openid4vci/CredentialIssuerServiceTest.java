@@ -143,6 +143,7 @@ public class CredentialIssuerServiceTest {
             );
             verify(proofService).validateProofs(eq(credentialIssuerTenant), eq(credentialConfiguration), any());
             verify(credentialIssuanceStatusService).credentialIssued(eq("cid"), any(IssuanceTransactionId.class));
+            verify(auditService).logReceiveCredentialRequest(credentialIssuerTenant.getCredentialIssuer().toString(), credentialRequest, accessToken);
             verify(auditService).logIssueCredentials(credentialIssueContextCaptor.capture(),  eq(issuanceTransactionId), eq(1), eq(new NotificationId("nid")));
             assertAll(
                     () -> assertEquals("junit", credentialIssueContextCaptor.getValue().credentialConfiguration().getCredentialIssuerContext().getAuthorizationServer()),

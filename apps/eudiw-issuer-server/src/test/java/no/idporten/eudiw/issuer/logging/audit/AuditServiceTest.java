@@ -16,6 +16,8 @@ import no.idporten.eudiw.issuer.credentials.status.integration.StatusEntry;
 import no.idporten.eudiw.issuer.issuance.CredentialIssuanceType;
 import no.idporten.eudiw.issuer.issuance.preauth.IssuanceTransactionId;
 import no.idporten.eudiw.issuer.openid4vci.notification.NotificationId;
+import no.idporten.eudiw.issuer.openid4vci.protocol.CredentialRequest;
+import no.idporten.eudiw.issuer.openid4vci.protocol.Proofs;
 import no.idporten.logging.audit.AuditEntry;
 import no.idporten.logging.audit.AuditLogger;
 import org.jetbrains.annotations.NotNull;
@@ -78,6 +80,43 @@ class AuditServiceTest {
         assertEquals(Collections.singletonList("credentialConfigId"), actualEntry.getAttributes().get(AuditService.CREDENTIAL_CONFIGURATION_ID));
     }
 
+    @DisplayName("then the requested credential and the proofs are logged for ReceiveCredentialRequest")
+    @Test
+    void testLogReceiveCredentialRequest() throws ParseException {
+        ArgumentCaptor<AuditEntry> auditEntry = ArgumentCaptor.forClass(AuditEntry.class);
+        Proofs proofs = new Proofs();
+        proofs.setJwt(List.of("header.payload.signature"));
+        CredentialRequest credentialRequest = CredentialRequest.builder()
+                .credentialConfigurationId("junitdoc_mso_mdoc")
+                .proofs(proofs)
+                .build();
+
+        auditService.logReceiveCredentialRequest("issuer", credentialRequest, createAccessToken("12345678901"));
+
+        verify(auditLogger).log(auditEntry.capture());
+        AuditEntry actualEntry = auditEntry.getValue();
+        assertAll(
+                () -> assertEquals(AuditID.RECEIVE_CREDENTIAL_REQUEST.auditIdentifier().auditId(), actualEntry.getAuditId().auditId()),
+                () -> assertEquals("issuer", actualEntry.getAttributes().get(AuditService.CREDENTIAL_ISSUER)),
+                () -> assertEquals("junitdoc_mso_mdoc", actualEntry.getAttributes().get(AuditService.CREDENTIAL_CONFIGURATION_ID)),
+                () -> assertEquals(List.of("header.payload.signature"), actualEntry.getAttributes().get(AuditService.PROOFS_JWT)),
+                () -> assertNull(actualEntry.getAttributes().get(AuditService.PROOFS_ATTESTATION)),
+                () -> assertTrue(((String) actualEntry.getAttributes().get(AuditService.ACCESS_TOKEN)).endsWith("."))
+        );
+    }
+
+    @DisplayName("then a credential request without proofs is logged for ReceiveCredentialRequest")
+    @Test
+    void testLogReceiveCredentialRequestWithoutProofs() throws ParseException {
+        ArgumentCaptor<AuditEntry> auditEntry = ArgumentCaptor.forClass(AuditEntry.class);
+        CredentialRequest credentialRequest = CredentialRequest.builder().credentialConfigurationId("junitdoc_mso_mdoc").build();
+
+        auditService.logReceiveCredentialRequest("issuer", credentialRequest, createAccessToken("12345678901"));
+
+        verify(auditLogger).log(auditEntry.capture());
+        assertNull(auditEntry.getValue().getAttributes().get(AuditService.PROOFS_JWT));
+    }
+
     @DisplayName("then all audit entries are logged correctly for IssueCredentials")
     @Test
     void testLogIssueCredentials() throws ParseException {
@@ -107,7 +146,39 @@ class AuditServiceTest {
                 () -> assertEquals(2, actualEntry.getAttributes().get(AuditService.INSTANCES)),
                 () -> assertEquals(notificationId.getValue(), actualEntry.getAttributes().get(AuditService.NOTIFICATION_ID)),
                 () -> assertEquals(issuanceTransactionId.getValue(), actualEntry.getAttributes().get(AuditService.ISSUANCE_TRANSACTION_ID)),
-                () -> assertNotNull(actualEntry.getAttributes().get(AuditService.ACCESS_TOKEN))
+                () -> assertNotNull(actualEntry.getAttributes().get(AuditService.ACCESS_TOKEN)),
+                () -> assertNull(actualEntry.getAttributes().get(AuditService.KEY_ATTESTATIONS))
+        );
+    }
+
+    @DisplayName("then a summary of each distinct key attestation is logged for IssueCredentials")
+    @Test
+    void testLogIssueCredentialsWithKeyAttestations() throws ParseException {
+        ArgumentCaptor<AuditEntry> auditEntry = ArgumentCaptor.forClass(AuditEntry.class);
+        IssuanceTransactionId issuanceTransactionId = new IssuanceTransactionId("33");
+        CredentialIssueContext context = new CredentialIssueContext(
+                createAccessToken("12345678901"),
+                junitIssuerTenant(),
+                credentialConfigurationFromClasspath("credential-configurations/junit_mso_mdoc.json"),
+                issuanceTransactionId,
+                CredentialIssuanceType.AUTHORIZATION_CODE,
+                attestedBindingKeys()
+        );
+
+        auditService.logIssueCredentials(context, issuanceTransactionId, 2, new NotificationId("222"));
+
+        verify(auditLogger).log(auditEntry.capture());
+        JSONArray keyAttestations = (JSONArray) auditEntry.getValue().getAttributes().get(AuditService.KEY_ATTESTATIONS);
+        assertEquals(1, keyAttestations.size());
+        JSONObject keyAttestation = (JSONObject) keyAttestations.getFirst();
+        assertAll(
+                () -> assertEquals(List.of("iso_18045_high"), keyAttestation.get("key_storage")),
+                () -> assertEquals(List.of("iso_18045_moderate"), keyAttestation.get("user_authentication")),
+                () -> assertEquals("https://certification.junit.eidas2sandkasse.dev/wscd/1337", keyAttestation.get("certification")),
+                () -> assertEquals(4711, ((JSONObject) keyAttestation.get("status_list")).get("idx")),
+                () -> assertEquals("https://wallet-provider.junit.eidas2sandkasse.dev/ka-statuslists/7", ((JSONObject) keyAttestation.get("status_list")).get("uri")),
+                () -> assertEquals(1, keyAttestation.get("attested_keys")),
+                () -> assertNull(keyAttestation.get("x5c_subject"))
         );
     }
 
