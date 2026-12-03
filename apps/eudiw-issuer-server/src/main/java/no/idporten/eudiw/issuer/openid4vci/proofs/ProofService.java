@@ -23,6 +23,7 @@ import no.idporten.eudiw.issuer.config.CredentialIssuerServerProperties;
 import no.idporten.eudiw.issuer.config.CredentialIssuerTenant;
 import no.idporten.eudiw.issuer.credentials.configurations.ExtendedCredentialConfiguration;
 import no.idporten.eudiw.issuer.credentials.status.StatusList;
+import no.idporten.eudiw.issuer.issuance.preauth.FeatureSwitches;
 import no.idporten.eudiw.issuer.jwt.InvalidClaimException;
 import no.idporten.eudiw.issuer.openid4vci.protocol.Proofs;
 import org.springframework.stereotype.Service;
@@ -50,6 +51,7 @@ public class ProofService {
 
     private final CredentialIssuerServerProperties credentialIssuerServerProperties;
     private final TokenStatusListValidator tokenStatusListValidator;
+    private final FeatureSwitches featureSwitches;
 
     /**
      * Validates proofs and returns binding keys
@@ -79,6 +81,9 @@ public class ProofService {
 
     private void validateKeyAttestationRequirements(ExtendedCredentialConfiguration credentialConfiguration,
                                                     List<AttestedKeys> attestedKeys) {
+        if (!featureSwitches.isKeyAttestationRequirementsEnabled()) {
+            return;
+        }
         attestedKeys.stream()
                 .filter(AttestedKeys::isAttested)
                 .map(AttestedKeys::keyAttestation)
