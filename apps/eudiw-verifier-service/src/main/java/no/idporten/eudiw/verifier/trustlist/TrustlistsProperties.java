@@ -2,6 +2,8 @@ package no.idporten.eudiw.verifier.trustlist;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.Valid;
+import net.eidas2sandkasse.trustlist.TrustlistType;
 import no.idporten.eudiw.verifier.ErrorCode;
 import no.idporten.eudiw.verifier.VerificationException;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -17,7 +19,7 @@ import java.util.Map;
 public record TrustlistsProperties(
         @DefaultValue("3s") Duration readTimeout,
         @DefaultValue("3s") Duration connectTimeout,
-        Map<@NotBlank String, @NotNull TrustlistEntry> namedTrustlists,
+        Map<@NotBlank String, @Valid @NotNull TrustlistEntry> namedTrustlists,
         List<@NotBlank String> pid,
         List<@NotBlank String> attestations
 ) {
@@ -26,6 +28,18 @@ public record TrustlistsProperties(
         namedTrustlists = namedTrustlists == null ? Map.of() : Map.copyOf(namedTrustlists);
         pid = pid == null ? List.of() : List.copyOf(pid);
         attestations = attestations == null ? List.of() : List.copyOf(attestations);
+        for (String name : pid) {
+            TrustlistEntry entry = requiredEntry(namedTrustlists, name);
+            if (entry.format() == TrustlistFormat.ETSI_612_XML
+                    || (entry.validator() != null && entry.validator().listType() != TrustlistType.PID_PROVIDERS)) {
+                throw new IllegalArgumentException("Invalid PID trustlist: " + name);
+            }
+        }
+        for (String name : attestations) {
+            if (requiredEntry(namedTrustlists, name).format() != TrustlistFormat.ETSI_612_XML) {
+                throw new IllegalArgumentException("Invalid attestation trustlist: " + name);
+            }
+        }
     }
 
     /**
@@ -33,7 +47,7 @@ public record TrustlistsProperties(
      * lists, delivered either as XML or as JSON in a JWS/JWT.
      */
     public List<TrustlistReference> getPidTrustlists() {
-        return resolveTrustlists(pid, entry -> format602(entry.encoding()));
+        return resolveTrustlists(pid);
     }
 
     /**
@@ -41,22 +55,20 @@ public record TrustlistsProperties(
      * ETSI TS 119 612 lists, which are always XML.
      */
     public List<TrustlistReference> getAttestationTrustlists() {
-        return resolveTrustlists(attestations, entry -> TrustlistFormat.ETSI_612_XML);
+        return resolveTrustlists(attestations);
     }
 
-    private static TrustlistFormat format602(TrustlistEncoding encoding) {
-        return encoding == TrustlistEncoding.JSON ? TrustlistFormat.ETSI_602_JSON : TrustlistFormat.ETSI_602_XML;
-    }
-
-    private List<TrustlistReference> resolveTrustlists(List<String> names, java.util.function.Function<TrustlistEntry, TrustlistFormat> format) {
+    private List<TrustlistReference> resolveTrustlists(List<String> names) {
         return names.stream()
-                .map(this::resolveTrustlist)
-                .map(entry -> new TrustlistReference(entry.url(), format.apply(entry)))
+                .map(name -> {
+                    TrustlistEntry entry = requiredEntry(namedTrustlists, name);
+                    return new TrustlistReference(name, entry.listUri(), entry.format());
+                })
                 .toList();
     }
 
-    private TrustlistEntry resolveTrustlist(String name) {
-        TrustlistEntry entry = namedTrustlists.get(name);
+    private static TrustlistEntry requiredEntry(Map<String, TrustlistEntry> entries, String name) {
+        TrustlistEntry entry = entries.get(name);
         if (entry == null) {
             throw new VerificationException(ErrorCode.INVALID_REQUEST, "Unknown trustlist: " + name);
         }

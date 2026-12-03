@@ -6,7 +6,6 @@ import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
-import net.eidas2sandkasse.trustlist.TrustlistValidator;
 import no.idporten.eudiw.verifier.ErrorCode;
 import no.idporten.eudiw.verifier.VerificationException;
 import no.idporten.eudiw.verifier.api.openid4vp.EncryptedAuthorizationResponse;
@@ -54,10 +53,13 @@ class OpenID4VPResponseServiceTest {
     private static final String STATE = "state";
     private static final String PID_VCT = "urn:eudi:pid:1";
     private static final TrustlistReference PID_TRUSTLIST = new TrustlistReference(
+            "pid",
             URI.create("https://tillitsliste.test.eidas2sandkasse.net/no_eidas2sandkasse_test_pid.jws"), TrustlistFormat.ETSI_602_JSON);
     private static final TrustlistReference WEBUILD_TRUSTLIST = new TrustlistReference(
+            "webuild",
             URI.create("https://trustlist.webuild.jwt"), TrustlistFormat.ETSI_602_JSON);
     private static final TrustlistReference ATTESTATION_TRUSTLIST = new TrustlistReference(
+            "attestation",
             URI.create("https://tillitsliste.test.eidas2sandkasse.net/no_eidas2sandkasse_test_tsl.xtsl"), TrustlistFormat.ETSI_612_XML);
     private static final List<TrustlistReference> PID_TRUSTLISTS = List.of(PID_TRUSTLIST, WEBUILD_TRUSTLIST);
     private static final List<TrustlistReference> ATTESTATION_TRUSTLISTS = List.of(ATTESTATION_TRUSTLIST);

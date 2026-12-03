@@ -1,14 +1,25 @@
 package no.idporten.eudiw.verifier.trustlist;
 
-import jakarta.validation.constraints.NotNull;
-import org.springframework.boot.context.properties.bind.DefaultValue;
+import net.eidas2sandkasse.trustlist.TrustlistValidatorConfig;
 
 import java.net.URI;
 
-/**
- * A configured trustlist URL together with its wire encoding. The encoding is declared explicitly
- * in configuration (defaulting to XML, since that is by far the most common case) rather than
- * inferred from the URL, since it is known at the time the trustlist is added.
- */
-public record TrustlistEntry(@NotNull URI url, @DefaultValue("XML") TrustlistEncoding encoding) {
+public record TrustlistEntry(TrustlistFormat format, URI uri, TrustlistValidatorConfig validator) {
+
+    public TrustlistEntry {
+        if (format == null) {
+            throw new IllegalArgumentException("Trustlist format is required");
+        }
+        if (format == TrustlistFormat.ETSI_602_JSON) {
+            if (validator == null || uri != null) {
+                throw new IllegalArgumentException("JSON trustlists require validator configuration and no separate URI");
+            }
+        } else if (uri == null || validator != null) {
+            throw new IllegalArgumentException("XML trustlists require a URI and no validator configuration");
+        }
+    }
+
+    public URI listUri() {
+        return validator == null ? uri : validator.uri();
+    }
 }

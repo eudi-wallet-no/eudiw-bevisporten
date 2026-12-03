@@ -1,6 +1,5 @@
 package no.idporten.eudiw.verifier.trustlist;
 
-import net.eidas2sandkasse.trustlist.TrustlistValidator;
 import no.idporten.eudiw.verifier.testdata.TrustlistTestdata;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -12,7 +11,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -33,9 +31,6 @@ public class TrustlistRestclientTest {
 
     @Autowired
     private TrustlistsProperties trustlistProperties;
-
-    @MockitoBean
-    TrustlistValidator trustlistValidator;
 
     private @Qualifier("trustlist") RestClient restClientXml;
     private MockRestServiceServer mockServerXml;

@@ -35,15 +35,18 @@ class TillitslisterPropertiesTest {
         assertAll(
                 () -> assertEquals(
                         List.of(new TrustlistReference(
+                                "eidas2sandkasse.xtsl",
                                 URI.create("https://tillitsliste.eidas2sandkasse.dev/no_eidas2sandkasse_dev_tsl.xtsl"),
                                 TrustlistFormat.ETSI_612_XML)),
                         properties.getAttestationTrustlists()),
                 () -> assertEquals(
                         List.of(
                                 new TrustlistReference(
+                                        "eidas2sandkasse-pid",
                                         URI.create("https://tillitsliste.eidas2sandkasse.dev/no_eidas2sandkasse_dev_pid.jws"),
                                         TrustlistFormat.ETSI_602_JSON),
                                 new TrustlistReference(
+                                        "webuild-pid",
                                         URI.create("https://trustlist.webuild.jwt"),
                                         TrustlistFormat.ETSI_602_JSON)),
                         properties.getPidTrustlists())
