@@ -17,10 +17,10 @@ class KeyAttestationTest {
     @Test
     void shouldReadCertification() {
         KeyAttestation keyAttestation = new KeyAttestation(keyAttestationJwt(new JWTClaimsSet.Builder()
-                .claim("certification", "https://junit-certification.example/wscd/1337")
+                .claim("certification", "https://certification.junit.eidas2sandkasse.dev/wscd/1337")
                 .build()));
 
-        assertEquals(URI.create("https://junit-certification.example/wscd/1337"), keyAttestation.certification());
+        assertEquals(URI.create("https://certification.junit.eidas2sandkasse.dev/wscd/1337"), keyAttestation.certification());
     }
 
     @Test
