@@ -72,8 +72,31 @@ public class ProofService {
                 attestedKeys.add(validateAttestationProof(attestationProof));
             }
         }
+        validateKeyAttestationRequirements(credentialConfiguration, attestedKeys);
         validateKeyAttestationStatus(attestedKeys);
         return new BindingKeys(attestedKeys);
+    }
+
+    private void validateKeyAttestationRequirements(ExtendedCredentialConfiguration credentialConfiguration,
+                                                    List<AttestedKeys> attestedKeys) {
+        attestedKeys.stream()
+                .filter(AttestedKeys::isAttested)
+                .map(AttestedKeys::keyAttestation)
+                .forEach(keyAttestation -> {
+                    if (!accepts(credentialConfiguration.getKeyStorage(), keyAttestation.keyStorage())) {
+                        throw new InvalidProof("Invalid key attestation.  Unsupported key storage.");
+                    }
+                    if (!accepts(credentialConfiguration.getUserAuthentication(), keyAttestation.userAuthentication())) {
+                        throw new InvalidProof("Invalid key attestation.  Unsupported user authentication.");
+                    }
+                });
+    }
+
+    /**
+     * No configured values means no requirement, otherwise at least one attested value must be accepted.
+     */
+    private boolean accepts(List<String> accepted, List<String> attested) {
+        return CollectionUtils.isEmpty(accepted) || attested.stream().anyMatch(accepted::contains);
     }
 
     /**
