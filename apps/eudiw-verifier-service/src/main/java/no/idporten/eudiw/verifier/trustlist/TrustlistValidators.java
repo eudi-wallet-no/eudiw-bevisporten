@@ -1,6 +1,8 @@
 package no.idporten.eudiw.verifier.trustlist;
 
 import jakarta.annotation.PreDestroy;
+import lombok.extern.slf4j.Slf4j;
+import net.eidas2sandkasse.trustlist.TrustlistException;
 import net.eidas2sandkasse.trustlist.TrustlistValidator;
 import net.eidas2sandkasse.trustlist.TrustlistType;
 import org.springframework.stereotype.Component;
@@ -10,6 +12,7 @@ import java.util.Map;
 import java.util.List;
 import java.security.cert.X509Certificate;
 
+@Slf4j
 @Component
 public class TrustlistValidators {
 
@@ -59,12 +62,16 @@ public class TrustlistValidators {
 
         public boolean isTrustedPid(X509Certificate certificate) {
             for (String name : pidValidators) {
-                if (get(name).validate(certificate, net.eidas2sandkasse.trustlist.TrustlistService.ISSUANCE)) {
-                    return true;
+                try {
+                    if (get(name).validate(certificate, net.eidas2sandkasse.trustlist.TrustlistService.ISSUANCE)) {
+                        log.info("Certificate found and validated OK against 119602 json pid trustlist for {}", name);
+                        return true;
+                    }
+                } catch(TrustlistException e) {
+                    log.error("Cannot parse ETSI TS 119 602 json pid trustlist" + " for {}: {}", name, e.getMessage(), e);
                 }
             }
             return false;
-
     }
 
     @PreDestroy
