@@ -57,11 +57,6 @@ public class TrustlistService {
         }
     }
 
-    /**
-     * Fetches and parses the trustlist at the given reference. The reference's {@link TrustlistFormat}
-     * is declared in configuration (see {@link TrustlistEntry}) and fully determines how the response
-     * body is parsed; no format guessing based on the URL happens here.
-     */
     public Object connectToTrustlist(TrustlistReference reference) {
         String trustlist = fetchTrustlist(reference.uri());
 
