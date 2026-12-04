@@ -8,9 +8,6 @@ import jakarta.validation.constraints.NotNull;
 import no.idporten.eudiw.verifier.ErrorCode;
 import no.idporten.eudiw.verifier.VerificationException;
 import no.idporten.eudiw.verifier.openid4vp.validation.ValidationStatus;
-import no.idporten.eudiw.verifier.trustlist.etsi602.ServiceInformation;
-import no.idporten.eudiw.verifier.trustlist.etsi602.TrustedEntity;
-import no.idporten.eudiw.verifier.trustlist.etsi602.TrustedEntityService;
 import no.idporten.eudiw.verifier.trustlist.etsi602.LoTEJson;
 import no.idporten.eudiw.verifier.trustlist.etsi602xml.DigitalId602Xml;
 import no.idporten.eudiw.verifier.trustlist.etsi602xml.LoTEXml602;
@@ -33,19 +30,18 @@ import java.security.NoSuchProviderException;
 import java.security.SignatureException;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 
 @Service
 public class TrustlistService {
 
     private static final Logger log = LoggerFactory.getLogger(TrustlistService.class);
     private final RestClient trustlistRestclient;
-
     private final TrustlistsProperties trustlistsProperties;
 
-    public TrustlistService(@Qualifier("trustlist") RestClient trustlistRestclient, TrustlistsProperties trustlistsProperties) {
+
+    public TrustlistService(@Qualifier("trustlist") RestClient trustlistRestclient,
+                            TrustlistsProperties trustlistsProperties) {
         this.trustlistRestclient = trustlistRestclient;
         this.trustlistsProperties = trustlistsProperties;
     }
@@ -61,13 +57,9 @@ public class TrustlistService {
         }
     }
 
-    /**
-     * Fetches and parses the trustlist at the given reference. The reference's {@link TrustlistFormat}
-     * is declared in configuration (see {@link TrustlistEntry}) and fully determines how the response
-     * body is parsed; no format guessing based on the URL happens here.
-     */
     public Object connectToTrustlist(TrustlistReference reference) {
         String trustlist = fetchTrustlist(reference.uri());
+
         return switch (reference.format()) {
             case ETSI_612_XML -> xmlListMapping(trustlist);
             case ETSI_602_XML -> xml602Mapping(trustlist);
@@ -75,49 +67,8 @@ public class TrustlistService {
         };
     }
 
-    public List<TrustlistReference> listOfTrustlists() {
-        List<TrustlistReference> trustlists = new ArrayList<>(trustlistsProperties.getAttestationTrustlists());
-        trustlists.addAll(trustlistsProperties.getPidTrustlists());
-        return trustlists;
-    }
 
-    protected boolean checkJson602(URI uri, X509Certificate cert) {
-        log.info("Checking certificate against 119602 JSON trustlist at {}", uri);
-        LoTEJson lote = jsonListMapping(fetchTrustlist(uri));
-        List<TrustedEntity> trustedEntities = lote.lote().trustedEntitiesList();
-        if (trustedEntities == null || trustedEntities.isEmpty()) {
-            log.warn("No trusted entities on 119602 JSON trustlist at {}; continuing without a certificate match", uri);
-            return false;
-        }
-        boolean allActive = trustedEntities.stream().allMatch(TrustedEntity::noneContainServiceStatus);
-        for (TrustedEntity trustedEntity : trustedEntities) {
-            for (TrustedEntityService service : trustedEntity.trustedEntityServices()) {
-                for (X509Certificate individual : service.serviceInformation().serviceDigitalIdentity().certListFromStringsToCerts()) {
-                    if (isCertificateTrusted(cert, individual)) {
-                        if (allActive || service.serviceInformation().serviceStatus() != null) {
-                            log.info("Certificate found and validated OK against 119602 JSON trustlist at {} for service {}", uri, find602ServiceName(service.serviceInformation()));
-                            return true;
-                        } else {
-                            throw new VerificationException(ErrorCode.INVALID_REQUEST, "Service " +
-                                    find602ServiceName(service.serviceInformation()) +
-                                    "  is set to inactive on trustlist," +
-                                    "or is missing status field ");
-                        }
-                    }
-                }
-            }
-        }
-        return false;
-    }
-
-    private static String find602ServiceName(ServiceInformation serviceInformation) {
-        if(serviceInformation == null || serviceInformation.serviceName() == null || serviceInformation.serviceName().isEmpty()) {
-            return "Unknown";
-        }
-        return serviceInformation.serviceName().getFirst().getLocalisedValue();
-    }
-
-    protected boolean checkXml612(URI uri, X509Certificate cert) {
+    protected ValidationStatus checkXml612(URI uri, X509Certificate cert) {
         log.info("Checking certificate serialNumber={} against 119612 XML trustlist at {}", cert.getSerialNumber(), uri);
         LoTEXml lote = xmlListMapping(fetchTrustlist(uri));
         for (TLServiceProvider sp : lote.serviceProviderList().trustServiceProviders()) {
@@ -125,12 +76,12 @@ public class TrustlistService {
                 for (DigitalId digitalId : service.serviceInformation().serviceDigitalIdentity().getCertificateDigitalIds()) {
                     if (isCertificateTrusted(cert, digitalId.getCertificateAsX509Object()) && service.serviceInformation().serviceCurrentStatus()) {
                         log.info("Certificate found and validated OK against 119612 XML trustlist at {} for service {}", uri, getTruslistServiceName(service.serviceInformation()));
-                        return true;
+                        return ValidationStatus.VALID;
                     }
                 }
             }
         }
-        return false;
+        return ValidationStatus.INVALID;
     }
 
     private static String getTruslistServiceName(@Valid @NotNull TLService tlService) {
@@ -140,7 +91,7 @@ public class TrustlistService {
         return tlService.name().names().getFirst().getValue();
     }
 
-    protected boolean checkXml602(URI uri, X509Certificate cert) {
+    public boolean checkXml602(URI uri, X509Certificate cert) {
         log.info("Checking certificate against 119602 XML trustlist at {}", uri);
         LoTEXml602 lote = xml602Mapping(fetchTrustlist(uri));
         for (TrustedEntity602Xml trustedEntity : lote.trustedEntitiesList().trustedEntities()) {
@@ -157,23 +108,9 @@ public class TrustlistService {
         return false;
     }
 
-    public ValidationStatus checkIfCertificateFromJwsHeaderIsOnTrustlist(X509Certificate cert) {
-        return checkIfCertificateFromJwsHeaderIsOnTrustlist(cert, listOfTrustlists());
-    }
+    public ValidationStatus check612XmlListForCertificate(X509Certificate cert) {
+        return checkXml612(trustlistsProperties.attestations(), cert);
 
-    public ValidationStatus checkIfCertificateFromJwsHeaderIsOnTrustlist(X509Certificate cert, List<TrustlistReference> trustlists) {
-        for (TrustlistReference trustlist : trustlists) {
-            URI uri = trustlist.uri();
-            boolean valid = switch (trustlist.format()) {
-                case ETSI_612_XML -> checkXml612(uri, cert);
-                case ETSI_602_XML -> checkXml602(uri, cert);
-                case ETSI_602_JSON -> checkJson602(uri, cert);
-            };
-            if (valid) {
-                return ValidationStatus.VALID;
-            }
-        }
-        return ValidationStatus.INVALID;
     }
 
     public LoTEXml xmlListMapping(String trustlist) {

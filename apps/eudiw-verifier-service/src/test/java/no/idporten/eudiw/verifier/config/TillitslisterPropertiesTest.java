@@ -1,8 +1,6 @@
 package no.idporten.eudiw.verifier.config;
 
 
-import no.idporten.eudiw.verifier.trustlist.TrustlistFormat;
-import no.idporten.eudiw.verifier.trustlist.TrustlistReference;
 import no.idporten.eudiw.verifier.trustlist.TrustlistsProperties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,28 +23,22 @@ class TillitslisterPropertiesTest {
     void tillitslisterEidas2SandkassePropertiesAreNotEmpty() {
         assertAll(
                 () -> assertNotNull(properties),
-                () -> assertFalse(properties.getAttestationTrustlists().isEmpty()),
-                () -> assertFalse(properties.getPidTrustlists().isEmpty())
+                () -> assertNotNull(properties.attestations()),
+                () -> assertFalse(properties.pidValidators().isEmpty()),
+                () -> assertFalse(properties.trustlistValidators().isEmpty())
         );
     }
 
     @Test
     void tillitslisterEidas2SandkassePropertiesContainExpectedContent() {
         assertAll(
-                () -> assertEquals(
-                        List.of(new TrustlistReference(
-                                URI.create("https://tillitsliste.eidas2sandkasse.dev/no_eidas2sandkasse_dev_tsl.xtsl"),
-                                TrustlistFormat.ETSI_612_XML)),
-                        properties.getAttestationTrustlists()),
-                () -> assertEquals(
-                        List.of(
-                                new TrustlistReference(
-                                        URI.create("https://tillitsliste.eidas2sandkasse.dev/no_eidas2sandkasse_dev_pid.jws"),
-                                        TrustlistFormat.ETSI_602_JSON),
-                                new TrustlistReference(
-                                        URI.create("https://trustlist.webuild.jwt"),
-                                        TrustlistFormat.ETSI_602_JSON)),
-                        properties.getPidTrustlists())
+                () -> assertEquals(URI.create("https://tillitsliste.eidas2sandkasse.dev/no_eidas2sandkasse_dev_tsl.xtsl"),
+                        properties.attestations()),
+                () -> assertEquals(List.of("eidas2sandkasse-pid", "webuild-pid"), properties.pidValidators()),
+                () -> assertEquals(URI.create("https://tillitsliste.eidas2sandkasse.dev/no_eidas2sandkasse_dev_pid.jws"),
+                        properties.trustlistValidators().get("eidas2sandkasse-pid").uri()),
+                () -> assertEquals(URI.create("https://trustlist.webuild.jwt"),
+                        properties.trustlistValidators().get("webuild-pid").uri())
         );
     }
 }
