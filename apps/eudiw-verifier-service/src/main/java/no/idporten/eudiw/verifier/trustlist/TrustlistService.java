@@ -38,14 +38,12 @@ public class TrustlistService {
     private static final Logger log = LoggerFactory.getLogger(TrustlistService.class);
     private final RestClient trustlistRestclient;
     private final TrustlistsProperties trustlistsProperties;
-    private final TrustlistValidators trustlistValidators;
 
 
     public TrustlistService(@Qualifier("trustlist") RestClient trustlistRestclient,
-                            TrustlistsProperties trustlistsProperties, TrustlistValidators trustlistValidators) {
+                            TrustlistsProperties trustlistsProperties) {
         this.trustlistRestclient = trustlistRestclient;
         this.trustlistsProperties = trustlistsProperties;
-        this.trustlistValidators = trustlistValidators;
     }
 
     private String fetchTrustlist(URI uri) {

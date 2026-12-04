@@ -3,9 +3,6 @@ package no.idporten.eudiw.verifier.trustlist;
 import com.nimbusds.jose.JWSObject;
 import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.X509CertUtils;
-import net.eidas2sandkasse.trustlist.TrustlistValidator;
-import net.eidas2sandkasse.trustlist.TrustlistException;
-import no.idporten.eudiw.verifier.VerificationException;
 import no.idporten.eudiw.verifier.openid4vp.validation.ValidationStatus;
 import no.idporten.eudiw.verifier.trustlist.etsi602.LoTEJson;
 import no.idporten.eudiw.verifier.trustlist.etsi602.ValueCertificate;
@@ -15,22 +12,16 @@ import no.idporten.eudiw.verifier.testdata.Certificates;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 
 import static no.idporten.eudiw.verifier.testdata.TrustlistTestdata.getJsonTrustlist;
 import static no.idporten.eudiw.verifier.testdata.TrustlistTestdata.getXmlTrustlist;
-import static no.idporten.eudiw.verifier.testdata.TrustlistTestdata.getJsonInvalidCertList;
 import static no.idporten.eudiw.verifier.testdata.TrustlistTestdata.getXmlWebuildPidTrustlist;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -39,7 +30,6 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import java.net.URI;
 import java.security.cert.X509Certificate;
 import java.text.ParseException;
-import java.util.List;
 
 @DisplayName("When checking trustlists, then certificate trust is expected to be verified")
 class TrustlistServiceTest {
@@ -109,9 +99,6 @@ class TrustlistServiceTest {
 
     private final Certificates certificates = new Certificates();
 
-    private TrustlistValidator trustlistValidator;
-
-    private TrustlistValidators validators;
 
     @BeforeEach
     void setup() {
@@ -120,11 +107,7 @@ class TrustlistServiceTest {
         RestClient restclient = builder.build();
         trustlistProperties = Mockito.mock(TrustlistsProperties.class);
         Mockito.when(trustlistProperties.attestations()).thenReturn(XMLTRUSTLISTURL);
-        trustlistValidator = Mockito.mock(TrustlistValidator.class);
-        validators = Mockito.mock(TrustlistValidators.class);
-        Mockito.lenient().when(validators.get("eidas2sandkasse-pid")).thenReturn(trustlistValidator);
-        Mockito.lenient().when(validators.get("webuild-pid")).thenReturn(trustlistValidator);
-        trustlistService = new TrustlistService(restclient, trustlistProperties, validators);
+        trustlistService = new TrustlistService(restclient, trustlistProperties);
     }
 
 
@@ -264,16 +247,16 @@ class TrustlistServiceTest {
         assertEquals(ValidationStatus.VALID, check);
     }
 
-//    @Test
-//    @DisplayName("that a real ETSI TS 119 602 XML trustlist URL is parsed as an ETSI TS 119 602 XML trustlist")
-//    void connectToTrustlistReturnsLoteWhenXmlUriIsCorrect602Xml() {
-//        mockServer.expect(requestTo(XMLWEBUILDPIDTRUSTLISTURL))
-//                .andRespond(withSuccess(getXmlWebuildPidTrustlist(), MediaType.parseMediaType(APPLICATION_ETSI_TSL_XML)));
-//
-//        LoTEXml602 lote = (LoTEXml602) trustlistService.connectToTrustlist(XMLWEBUILDPIDTRUSTLIST);
-//
-//        assertEquals("EU:EN_WEBUILD - PID Providers", lote.schemeInformation().schemeName().names().getFirst().value());
-//    }
+    @Test
+    @DisplayName("that a real ETSI TS 119 602 XML trustlist URL is parsed as an ETSI TS 119 602 XML trustlist")
+    void connectToTrustlistReturnsLoteWhenXmlUriIsCorrect602Xml() {
+        mockServer.expect(requestTo(XMLWEBUILDPIDTRUSTLISTURL))
+                .andRespond(withSuccess(getXmlWebuildPidTrustlist(), MediaType.parseMediaType(APPLICATION_ETSI_TSL_XML)));
+
+        LoTEXml602 lote = (LoTEXml602) trustlistService.connectToTrustlist(XMLWEBUILDPIDTRUSTLIST);
+
+        assertEquals("EU:EN_WEBUILD - PID Providers", lote.schemeInformation().schemeName().names().getFirst().value());
+    }
 
     @Test
     @DisplayName("that the ETSI TS 119 602 XML trustlist is parsed correctly into its lote object, with all trusted entities")
