@@ -175,6 +175,5 @@ trustlists:
   pid-validators:
     - launchpad-pid
     - eidas2sandkasse-pid
-    - webuild-pid
   pid: https://tl-api.dev.idunion.info/api/v1/xPnOSuTc/etsi/tl.xml
-  attestations: https://tillitsliste.test.eidas2sandkasse.net/no_eidas2sandkasse_dev_tsl.xtsl
+  attestations: https://tillitsliste.test.eidas2sandkasse.net/no_eidas2sandkasse_test_tsl.xtsl

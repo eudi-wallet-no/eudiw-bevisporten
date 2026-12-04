@@ -18,6 +18,6 @@ trustlists:
       read-timeout: 3s
       cache-enabled: true
       list-signing-certificate: ${TRUSTLIST_PID_EIDAS2SANDKASSE_SIGNING_CERTIFICATE}
-  pid:
+  pid-validators:
     - eidas2sandkasse-pid
   attestations: https://tillitsliste.eidas2sandkasse.net/no_eidas2sandkasse_prod_tsl.xtsl
