@@ -60,18 +60,18 @@ public class TrustlistValidators {
         return validator;
     }
 
-        public boolean isTrustedPid(X509Certificate certificate) {
-            for (String name : pidValidators) {
-                try {
-                    if (get(name).validate(certificate, net.eidas2sandkasse.trustlist.TrustlistService.ISSUANCE)) {
-                        log.info("Certificate found and validated OK against 119602 json pid trustlist for {}", name);
-                        return true;
-                    }
-                } catch(TrustlistException e) {
-                    log.error("Cannot parse ETSI TS 119 602 json pid trustlist" + " for {}: {}", name, e.getMessage(), e);
+    public boolean isTrustedPid(X509Certificate certificate) {
+        for (String name : pidValidators) {
+            try {
+                if (get(name).validate(certificate, net.eidas2sandkasse.trustlist.TrustlistService.ISSUANCE)) {
+                    log.info("Certificate trusted against ETSI TS 119 602 JSON PID trustlist {}", name);
+                    return true;
                 }
+            } catch (TrustlistException e) {
+                log.error("Cannot validate against ETSI TS 119 602 JSON PID trustlist {}; checking remaining lists", name, e);
             }
-            return false;
+        }
+        return false;
     }
 
     @PreDestroy
