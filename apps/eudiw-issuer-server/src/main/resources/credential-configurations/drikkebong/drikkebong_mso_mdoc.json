@@ -51,20 +51,6 @@
           }
         ],
         "mandatory": true
-      },
-      {
-        "path": [
-          "net:eidas2sandkasse:test:drikkebong:1",
-          "vip"
-        ],
-        "type": "boolean",
-        "display": [
-          {
-            "locale": "no",
-            "name": "VIP"
-          }
-        ],
-        "mandatory": false
       }
     ]
   }
