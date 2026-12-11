@@ -146,5 +146,7 @@ trustlists:
     - launchpad-pid
     - eidas2sandkasse-pid
     - webuild-pid
+  # PID 602 XML list, should be moved to trustlist-validators when we have established XML validation in trustlist lib
   pid: https://tl-api.dev.idunion.info/api/v1/xPnOSuTc/etsi/tl.xml
+  # 612 XML, should be moved to trustlist-validators when we have established XML validation in trustlist lib
   attestations: https://tillitsliste.eidas2sandkasse.dev/no_eidas2sandkasse_dev_tsl.xtsl
