@@ -20,5 +20,5 @@ trustlists:
       list-signing-certificate: ${TRUSTLIST_PID_EIDAS2SANDKASSE_SIGNING_CERTIFICATE}
   pid-validators:
     - eidas2sandkasse-pid
-    - # 612 XML, should be moved to trustlist-validators when we have established XML validation in trustlist lib
+    # 612 XML, should be moved to trustlist-validators when we have established XML validation in trustlist lib
   attestations: https://tillitsliste.eidas2sandkasse.net/no_eidas2sandkasse_prod_tsl.xtsl
