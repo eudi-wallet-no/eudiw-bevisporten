@@ -13,8 +13,8 @@ import no.idporten.eudiw.verifier.openid4vp.dcql.DcqlCredentialQuery;
 import no.idporten.eudiw.verifier.openid4vp.validation.ValidationDetail;
 import no.idporten.eudiw.verifier.openid4vp.validation.ValidationType;
 import no.idporten.eudiw.verifier.statuslist.StatuslistEntry;
-import no.idporten.eudiw.verifier.trustlist.TrustlistReference;
 import no.idporten.eudiw.verifier.trustlist.TrustlistService;
+import no.idporten.eudiw.verifier.trustlist.TrustlistValidators;
 import no.idporten.eudiw.verifier.trustlist.TrustlistsProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,11 +42,11 @@ public class OpenID4VPResponseService {
     private final TrustlistService trustlistService;
     private final TrustlistsProperties trustlistsProperties;
     private final AuditService auditService;
-
     private final SdJwtCredentialVerifier sdJwtCredentialVerifier;
     private final MdocCredentialVerifier mdocCredentialVerifier;
+    private final TrustlistValidators trustlistValidators;
 
-    public OpenID4VPResponseService(VerificationTransactionService verificationTransactionService, TokenStatuslistService tokenStatuslistService, TrustlistService trustlistService, TrustlistsProperties trustlistsProperties, AuditService auditService, SdJwtCredentialVerifier sdJwtCredentialVerifier, MdocCredentialVerifier mdocCredentialVerifier) {
+    public OpenID4VPResponseService(VerificationTransactionService verificationTransactionService, TokenStatuslistService tokenStatuslistService, TrustlistService trustlistService, TrustlistsProperties trustlistsProperties, AuditService auditService, SdJwtCredentialVerifier sdJwtCredentialVerifier, MdocCredentialVerifier mdocCredentialVerifier, TrustlistValidators trustlistValidators) {
         this.verificationTransactionService = verificationTransactionService;
         this.tokenStatuslistService = tokenStatuslistService;
         this.trustlistService = trustlistService;
@@ -54,6 +54,7 @@ public class OpenID4VPResponseService {
         this.auditService = auditService;
         this.sdJwtCredentialVerifier = sdJwtCredentialVerifier;
         this.mdocCredentialVerifier = mdocCredentialVerifier;
+        this.trustlistValidators = trustlistValidators;
     }
 
     public WalletCallback receiveResponse(ClientApplication clientApplication, String verifierTransactionId, EncryptedAuthorizationResponse encryptedAuthorizationResponse) {
@@ -248,11 +249,18 @@ public class OpenID4VPResponseService {
      * configured priority order and the first match wins.
      */
     protected ValidationStatus checkTrustlist(X509Certificate cert, boolean isPid) {
-        List<TrustlistReference> trustlists = isPid
-                ? trustlistsProperties.getPidTrustlists()
-                : trustlistsProperties.getAttestationTrustlists();
-        return trustlistService.checkIfCertificateFromJwsHeaderIsOnTrustlist(cert, trustlists);
+        if (isPid) {
+            if (trustlistValidators.isTrustedPid(cert)
+                    || (trustlistsProperties.pid() != null && trustlistService.checkXml602(trustlistsProperties.pid(), cert))) {
+                return ValidationStatus.VALID;
+            } else {
+                return ValidationStatus.INVALID;
+            }
+        } else {
+            return trustlistService.check612XmlListForCertificate(cert);
+        }
     }
+
 
     private ValidationStatus checkStatuslist(StatuslistEntry statuslistEntry, CredentialFormat format) {
         ValidationStatus status;

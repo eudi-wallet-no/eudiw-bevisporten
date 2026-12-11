@@ -72,21 +72,78 @@ idporten-key-manager:
 trustlists:
   connect-timeout: 3s
   read-timeout: 3s
-  named-trustlists:
-    "[eidas2sandkasse-pid]":
-      url: https://tillitsliste.eidas2sandkasse.dev/no_eidas2sandkasse_dev_pid.jws
-      encoding: json
-    "[webuild-pid]":
-      url: https://trustlist.webuild.jwt
-      encoding: json
-    "[launchpad-pid]":
-      url: https://development.trust.tech.ec.europa.eu/lists/eudiw/pid-providers.json
-      encoding: json
-    "[eidas2sandkasse.xtsl]":
-      url: https://tillitsliste.eidas2sandkasse.dev/no_eidas2sandkasse_dev_tsl.xtsl
-  pid:
+  pid-validators:
     - launchpad-pid
     - eidas2sandkasse-pid
-    - webuild-pid
-  attestations:
-    - eidas2sandkasse.xtsl
+  trustlist-validators:
+    "[eidas2sandkasse-pid]":
+      list-type: PID_PROVIDERS
+      uri: https://tillitsliste.eidas2sandkasse.dev/no_eidas2sandkasse_dev_pid.jws
+      connect-timeout: 3s
+      read-timeout: 3s
+      cache-enabled: true
+      list-signing-certificate: |
+        -----BEGIN CERTIFICATE-----
+        MIICPDCCAeGgAwIBAgIJANVVnco8GWK7MAoGCCqGSM49BAMCMHkxGDAWBgNVBGEM
+        D05UUk5PLTk5MTgyNTgyNzELMAkGA1UEBhMCTk8xJDAiBgNVBAoMG0RJR0lUQUxJ
+        U0VSSU5HU0RJUkVLVE9SQVRFVDEqMCgGA1UEAwwhZWlkYXMyc2FuZGthc3NlLXRy
+        dXN0bGlzdC1zeXN0ZXN0MB4XDTI2MTAxNjA2NDM0NloXDTI5MTAxNTA2NDM0Nlow
+        eTEYMBYGA1UEYQwPTlRSTk8tOTkxODI1ODI3MQswCQYDVQQGEwJOTzEkMCIGA1UE
+        CgwbRElHSVRBTElTRVJJTkdTRElSRUtUT1JBVEVUMSowKAYDVQQDDCFlaWRhczJz
+        YW5ka2Fzc2UtdHJ1c3RsaXN0LXN5c3Rlc3QwWTATBgcqhkjOPQIBBggqhkjOPQMB
+        BwNCAASBa/WxttfpA34bIZoCpfBsE9eDgn5Ovy487404MMnCsKVkNrJm8cvnntlF
+        9/NNj8kgqQSNBd0akWvdNJ6/wtAzo1IwUDAMBgNVHRMBAf8EAjAAMA4GA1UdDwEB
+        /wQEAwIGwDARBgNVHSUECjAIBgYEAJE3AwAwHQYDVR0OBBYEFNCffPrgZww7eSwi
+        qv2qaUOczMiSMAoGCCqGSM49BAMCA0kAMEYCIQDGeJfco/lRhMe+8hnBlO805VCd
+        5zegf/+uKuv9U9bUZgIhAIok6FQKQNECRqAE7zD6mRKMhPrBatXZmo2g7cRZsV1K
+        -----END CERTIFICATE-----
+    "[launchpad-pid]":
+      list-type: PID_PROVIDERS
+      uri: https://development.trust.tech.ec.europa.eu/lists/eudiw/pid-providers.json
+      connect-timeout: 3s
+      read-timeout: 3s
+      cache-enabled: true
+      list-signing-certificate: |
+        -----BEGIN CERTIFICATE-----
+        MIIGzzCCBLegAwIBAgIDCx7mMA0GCSqGSIb3DQEBCwUAMDcxHDAaBgNVBAoME0V1
+        cm9wZWFuIENvbW1pc3Npb24xFzAVBgNVBAMMDkNvbW1pc1NpZ24gLSAyMB4XDTI1
+        MTEyMDA5MzEyNloXDTI4MTEyMDA5MzEyNlowgZcxCzAJBgNVBAYTAkxVMRIwEAYD
+        VQQLDAlESUdJVC5CLjMxHDAaBgNVBAoME0V1cm9wZWFuIENvbW1pc3Npb24xMzAx
+        BgkqhkiG9w0BCQEWJERJR0lULUVVLVRSVVNULU5PTi1QUk9EQGVjLmV1cm9wYS5l
+        dTEhMB8GA1UEAwwYVEVTVCBFdXJvcGVhbiBDb21taXNzaW9uMIICIjANBgkqhkiG
+        9w0BAQEFAAOCAg8AMIICCgKCAgEAkij7bkMVg45Ki0zqbrxJNOo7PoHp6EQrs5/q
+        KEFzu6mTvow550P06NmaeTonfxa/504EiQuTksosupku+MPSF9oAmbo5ezlz43UW
+        FY3IBWI4EEnmemoakY4ZZcSiNxDN7zkts2mlQAIkc6QDFA/e624yF+UiCLpbsyMW
+        Ymez2bYMMduO+bnD7pztGZPgih9yzYK7efeZ2LgNd3+jWCtBXr4/+91XA1F0IEux
+        TN/Yu20uO4yA4dL/+6or+pQfG96kpyLJMaliblJ7/8lBe8h3jM1BpbrodomjncHT
+        bvBO+TlanZhvEMcp4dFaYu3OODqQ1NP+lo8g1fr80N8pL3wuI4TC3XqAjCG54bW8
+        dzqrilT4RDapVrWFWWp8YzftkidYffoyXacrxtSSGQ3mQvMtUOk8JPl9NlrEAe2d
+        IGRVuMj4gu4XCgeC3nQbp6SKJTsUO7K4RJl5ODc1gvwT+1LULDGLGkaCjP4bTSK3
+        lKVjijWn3EivplbnmUmL2pWvb9RqIvvmHIMOwnhmzikF35R1HnCuyJISU1EcFcWq
+        /CJAFfo09HiWcitjACSsluQIshGDFEKwMtCujSjgY22dENXejxi1whxY2bDF/X35
+        3eQGD4GwU1FIQEmXwUP0zSch/8ktCo6wulN3VV4DQNRw61aAErqSi5Ji+0oLsiuo
+        gR4hvzMCAwEAAaOCAYEwggF9MB0GA1UdDgQWBBQOq28wkzABsoIf+BBH5oJqgTQP
+        +jAfBgNVHSMEGDAWgBSa+492ZpjcrCzXdzZxbbrjZ0eR9jAOBgNVHQ8BAf8EBAMC
+        BkAwLwYDVR0RBCgwJoEkRElHSVQtRVUtVFJVU1QtTk9OLVBST0RAZWMuZXVyb3Bh
+        LmV1MCMGCCsGAQUFBwEDBBcwFTATBgYEAI5GAQYwCQYHBACORgEGAjBJBgNVHR8E
+        QjBAMD6gPKA6hjhodHRwOi8vY29tbWlzc2lnbi5wa2kuZWMuZXVyb3BhLmV1L2lu
+        Zm8vY3JsL29ubGluZUNBLmNybDCBiQYIKwYBBQUHAQEEfTB7MEQGCCsGAQUFBzAC
+        hjhodHRwOi8vY29tbWlzc2lnbi5wa2kuZWMuZXVyb3BhLmV1L2luZm8vYWlhL29u
+        bGluZUNBLmNydDAzBggrBgEFBQcwAYYnaHR0cDovL2NvbW1pc3NpZ24ucGtpLmVj
+        LmV1cm9wYS5ldS9vY3NwMA0GCSqGSIb3DQEBCwUAA4ICAQCVp/Sw2OcDCaGitFGP
+        3zoyjiOzTPjf/or5KwwZ6P2opbSOdD8M9h05QlXPjeE/29JeJ/B1I0ZhBEXsrg69
+        JB7iLqsm+3TDDhZ7m6DkMuImmeW5ihMp+E28a20ndFnDIj//XI8F41oJBw0/2Uy/
+        yXloAIXx8o6UeItSI3pe3mV5cU02XmIfql80nBmK9vy14ZXbKeMRpAHH0GD8CWzM
+        00+pyzzbQFuYNm/JrjmlrfNJmBUUwtZm8G9nDQBI7kcl7TbFKcllQJ5H0G00y46U
+        +1ytE7r76aramBmbHhCmSWWqO8y/54Z+R/SdAt1mK4dZIXyB02aEg9KGMiNlQwfK
+        gLYazlTU/KxJnjBoRYWKfPDJoRAdMaFk3gRJNij50ZENOb2zpaH0WF/0BHB+84um
+        yQ09ITLPlFESo6Y5MBUENVLnYR50rmBTfKky0I3P+KGXuMvfPZc8ZB6ID5IIqi/2
+        LiN6swwPGGq8s5YAC9cYjIQsV3wIhFG8FoGS4zNT8qa2eIp6WFYxjrGOelrp1Uv0
+        eYZaCcKo0KATBvxWalRypA5cdyyGTXBchiElpEgVnIUc0VKPyrCpY+N1rgdSD8DO
+        MSixluG17QElAxdOFv/zrHisakj1Lw+AgRyErOopC625I65Tb3EM9GNqSHXuWpMm
+        fzZSoYeOr+5g22edP5vvDjuZYg==
+        -----END CERTIFICATE-----
+  # PID 602 XML list, should be moved to trustlist-validators when we have established XML validation in trustlist lib
+  pid: https://tl-api.dev.idunion.info/api/v1/xPnOSuTc/etsi/tl.xml
+  # 612 XML, should be moved to trustlist-validators when we have established XML validation in trustlist lib
+  attestations: https://tillitsliste.eidas2sandkasse.dev/no_eidas2sandkasse_dev_tsl.xtsl
