@@ -9,7 +9,7 @@
 
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
-        <kotlin.version>2.4.21</kotlin.version>
+        <kotlin.version>2.5.0</kotlin.version>
         <!-- walt.id 1.2.x is built against their kotlinx-serialization fork -->
         <kotlin-serialization.version>1.11.1-waltid-20260811</kotlin-serialization.version>
         <kotlin-coroutines.version>1.11.0</kotlin-coroutines.version>
