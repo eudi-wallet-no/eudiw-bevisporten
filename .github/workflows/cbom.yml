@@ -44,8 +44,12 @@ jobs:
           application-path: apps/${{ inputs.application }}/
           update-snapshots: "true"
           extra-args: -DskipTests
+
       - name: Copy dependencies
         run: mvn -f apps/${{ inputs.application }}/pom.xml dependency:copy-dependencies -DoutputDirectory=${{ github.workspace }}/cbom-deps
+
+      - name: List dependencies
+        run: mvn -f apps/${{ inputs.application }}/pom.xml dependency:list -DincludeScope=runtime -DoutputFile=${{ github.workspace }}/dependencies.txt
 
       - name: Generate CBOM
         uses: cbomkit/cbomkit-action@v2.4.0
@@ -54,6 +58,17 @@ jobs:
           CBOMKIT_OUTPUT_DIR: cbom
           CBOMKIT_EXCLUDE: '^apps/(?!${{ inputs.application }}(/|$)).*,.*/src/test/.*,^cbom-deps/.*'
           CBOMKIT_JAVA_JAR_DIR: cbom-deps
+
+      # CBOMkit kjenner ikkje Nimbus JOSE/COSE: legg til algoritmar frå kjeldekode og krypto-bibliotek frå dependencies
+      - name: Supplement CBOM (Nimbus/COSE)
+        env:
+          APPLICATION: ${{ inputs.application }}
+        run: |
+          .github/scripts/cbom-supplement.sh \
+            "apps/${APPLICATION}" \
+            "cbom/cbom_apps.${APPLICATION}.json" \
+            dependencies.txt
+
       - name: Install ORAS
         uses: oras-project/setup-oras@v1
 
