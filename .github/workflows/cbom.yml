@@ -64,6 +64,8 @@ jobs:
         env:
           APPLICATION: ${{ inputs.application }}
         run: |
+          # CBOMkit køyrer som root i Docker; gjer cbom/ skrivbar for runner-brukaren
+          sudo chown -R "$(id -u):$(id -g)" cbom
           .github/scripts/cbom-supplement.sh \
             "apps/${APPLICATION}" \
             "cbom/cbom_apps.${APPLICATION}.json" \

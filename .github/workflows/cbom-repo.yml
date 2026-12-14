@@ -54,6 +54,8 @@ jobs:
       # CBOMkit kjenner ikkje Nimbus JOSE/COSE: legg til algoritmar frå kjeldekode og krypto-bibliotek frå dependencies
       - name: Supplement module CBOMs (Nimbus/COSE)
         run: |
+          # CBOMkit køyrer som root i Docker; gjer cbom/ skrivbar for runner-brukaren
+          sudo chown -R "$(id -u):$(id -g)" cbom
           set -euo pipefail
           for dir in libs/*/ apps/*/; do
             [ -f "${dir}pom.xml" ] || continue
