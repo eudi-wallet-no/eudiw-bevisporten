@@ -8,7 +8,7 @@ on:
         description: Application to generate CBOM for
         required: true
         options:
-          - eudiw-authorative-sources-connector
+          - eudiw-authoritativ-sources-connector
           - eudiw-byob-service
           - eudiw-idporten-login
           - eudiw-issuer-server
@@ -41,17 +41,9 @@ jobs:
         uses: felleslosninger/github-workflows/.github/actions/maven-run@main
         with:
           goals: clean install
-          application-path: apps/"${{ github.event.inputs.application }}"/
+          application-path: apps/${{ inputs.application }}/
           update-snapshots: "true"
-          extra-args: >-
-            -DskipTests
-            ${DEPLOYMENT_REPO:+-DaltDeploymentRepository=github::https://maven.pkg.github.com/$DEPLOYMENT_REPO}
-          env:
-            DEPLOYMENT_REPO: ${{ inputs.deployment-repository }}
-            # Override username and password to allow publishing package
-            MAVEN_SERVER_USERNAME: ${{ github.actor }}
-            MAVEN_SERVER_PASSWORD: ${{ github.token }}
-
+          extra-args: -DskipTests
 
       - name: Generate CBOM
         id: cbom
@@ -59,6 +51,8 @@ jobs:
         env:
           CBOMKIT_LANGUAGES: java    # java, python, csharp
           CBOMKIT_OUTPUT_DIR: cbom   # default; skriv cbom.json + cbom-<modul>.json hit
+          # Action skannar heile repoet; ekskluder alle andre appar enn den valde (+ testkode, som er default-ekskludert)
+          CBOMKIT_EXCLUDE: '^apps/(?!${{ inputs.application }}(/|$)).*,.*/src/test/.*'
 
       - name: Install ORAS
         uses: oras-project/setup-oras@v1
@@ -68,11 +62,13 @@ jobs:
 
       - name: Push CBOM to GitHub Packages
         working-directory: cbom
+        env:
+          APPLICATION: ${{ inputs.application }}
         run: |
           # repo-namnet må vera lowercase for ghcr
           REPO=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
           oras push \
-            "ghcr.io/${REPO}/cbom-${{ github.event.inputs.application }}:${{ github.sha }}" \
+            "ghcr.io/${REPO}/cbom-${APPLICATION}:${{ github.sha }}" \
             --artifact-type application/vnd.cyclonedx+json \
             $(for f in *.json; do echo "$f:application/json"; done)
 
