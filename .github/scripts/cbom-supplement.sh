@@ -15,9 +15,10 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 # Algoritme-konstantar i kjeldekoden: <fil>:<linje>:<Type>.<NAVN>
-PATTERN='\b(JWSAlgorithm|JWEAlgorithm|EncryptionMethod|Curve|AlgorithmID)\.[A-Z][A-Za-z0-9_]+'
+# Nimbus JOSE (Java) og walt.id/COSE (Kotlin: MDocSigner.kt)
+PATTERN='\b(JWSAlgorithm|JWEAlgorithm|EncryptionMethod|Curve|AlgorithmID|Cose\.Algorithm|Cose\.EllipticCurves|DigestAlgorithm|SignatureAlgorithm|EcCurve)\.[A-Z][A-Za-z0-9_]+'
 if [ -d "$SRC" ]; then
-  grep -rnoE --include='*.java' "$PATTERN" "$SRC" > "$WORK/hits.txt" || true
+  grep -rnoE --include='*.java' --include='*.kt' "$PATTERN" "$SRC" > "$WORK/hits.txt" || true
 else
   : > "$WORK/hits.txt"
 fi
@@ -29,7 +30,7 @@ jq -R -s '
   | map({
       "type": "cryptographic-asset",
       "bom-ref": ("crypto/nimbus-cose/" + .[0].sym),
-      "name": (.[0].sym | split(".")[1]),
+      "name": (.[0].sym | split(".") | last),
       "cryptoProperties": {"assetType": "algorithm"},
       "properties": [
         {"name": "detected-by", "value": "cbom-supplement.sh (kjeldekode-mønster, ikkje CBOMkit)"},
