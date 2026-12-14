@@ -8,8 +8,16 @@ on:
         description: Application to generate CBOM for
         required: true
         options:
+          - eudiw-authorative-sources-connector
+          - eudiw-byob-service
+          - eudiw-idporten-login
           - eudiw-issuer-server
+          - eudiw-issuer-ui
+          - eudiw-issuer-ui-demo
           - eudiw-oauth-server
+          - eudiw-status-list
+          - eudiw-verifier-demo
+          - eudiw-verifier-service
 jobs:
   cbom-scan:
     name: CBOM generation
@@ -18,21 +26,32 @@ jobs:
       contents: read
       packages: write     # push til ghcr.io (GitHub Packages)
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # pin@v7.0.1
 
-      - name: Set up JDK
-        uses: actions/setup-java@v4
+      - name: Setup Maven environment
+        uses: felleslosninger/github-workflows/.github/actions/setup-maven-env@main
         with:
-          distribution: temurin
-          java-version: '25'
+          java-version: 25
+          java-distribution: "liberica"
+          cache-path: "**/pom.xml"
+          server-username: ${{ secrets.GH_PACKAGES_READ_USER }}
+          server-password: ${{ secrets.GH_PACKAGES_READ_PAT }}
+      - name: Maven install
+        uses: felleslosninger/github-workflows/.github/actions/maven-run@main
+        with:
+          goals: clean install
+          application-path: apps/"${{ github.event.inputs.application }}"/
+          update-snapshots: "true"
+          extra-args: >-
+            -DskipTests
+            ${DEPLOYMENT_REPO:+-DaltDeploymentRepository=github::https://maven.pkg.github.com/$DEPLOYMENT_REPO}
+          env:
+            DEPLOYMENT_REPO: ${{ inputs.deployment-repository }}
+            # Override username and password to allow publishing package
+            MAVEN_SERVER_USERNAME: ${{ github.actor }}
+            MAVEN_SERVER_PASSWORD: ${{ github.token }}
 
-      # Java-scan krev bygd kode (CBOMKIT_JAVA_REQUIRE_BUILD=true som default),
-      # så dependency-JAR-ane blir løyste frå ~/.m2 -> mykje betre dekning.
-      - name: Build with Maven
-        run: mvn -B clean package -DskipTests --file apps/"${{ github.event.inputs.application }}"/pom.xml
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # berre om bygget hentar frå GitHub Packages
 
       - name: Generate CBOM
         id: cbom
@@ -45,7 +64,7 @@ jobs:
         uses: oras-project/setup-oras@v1
 
       - name: Log in to GitHub Packages (ghcr.io)
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | oras login ghcr.io -u ${{ github.actor }} --password-stdin
+        run: echo "${{ github.token }}" | oras login ghcr.io -u ${{ github.actor }} --password-stdin
 
       - name: Push CBOM to GitHub Packages
         working-directory: cbom
