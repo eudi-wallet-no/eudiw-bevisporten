@@ -1,0 +1,74 @@
+# temp workflow to generate CBOM for eudiw-issuer-server and eudiw-oauth-server, and push to GitHub Packages (ghcr.io)
+name: cbom.yml
+on:
+  workflow_dispatch:
+    inputs:
+      application:
+        type: choice
+        description: Application to generate CBOM for
+        required: true
+        options:
+          - eudiw-authoritativ-sources-connector
+          - eudiw-byob-service
+          - eudiw-idporten-login
+          - eudiw-issuer-server
+          - eudiw-issuer-ui
+          - eudiw-issuer-ui-demo
+          - eudiw-oauth-server
+          - eudiw-status-list
+          - eudiw-verifier-demo
+          - eudiw-verifier-service
+jobs:
+  cbom-scan:
+    name: CBOM generation
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write     # push til ghcr.io (GitHub Packages)
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # pin@v7.0.1
+
+      - name: Setup Maven environment
+        uses: felleslosninger/github-workflows/.github/actions/setup-maven-env@main
+        with:
+          java-version: 25
+          java-distribution: "liberica"
+          cache-path: "**/pom.xml"
+          server-username: ${{ secrets.GH_PACKAGES_READ_USER }}
+          server-password: ${{ secrets.GH_PACKAGES_READ_PAT }}
+      - name: Maven install
+        uses: felleslosninger/github-workflows/.github/actions/maven-run@main
+        with:
+          goals: clean install
+          application-path: apps/${{ inputs.application }}/
+          update-snapshots: "true"
+          extra-args: -DskipTests
+
+      - name: Generate CBOM
+        id: cbom
+        uses: cbomkit/cbomkit-action@v2.4.0
+        env:
+          CBOMKIT_LANGUAGES: java    # java, python, csharp
+          CBOMKIT_OUTPUT_DIR: cbom   # default; skriv cbom.json + cbom-<modul>.json hit
+          # Action skannar heile repoet; ekskluder alle andre appar enn den valde (+ testkode, som er default-ekskludert)
+          CBOMKIT_EXCLUDE: '^apps/(?!${{ inputs.application }}(/|$)).*,.*/src/test/.*'
+
+      - name: Install ORAS
+        uses: oras-project/setup-oras@v1
+
+      - name: Log in to GitHub Packages (ghcr.io)
+        run: echo "${{ github.token }}" | oras login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      - name: Push CBOM to GitHub Packages
+        working-directory: cbom
+        env:
+          APPLICATION: ${{ inputs.application }}
+        run: |
+          # repo-namnet må vera lowercase for ghcr
+          REPO=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          oras push \
+            "ghcr.io/${REPO}/cbom-${APPLICATION}:${{ github.sha }}" \
+            --artifact-type application/vnd.cyclonedx+json \
+            $(for f in *.json; do echo "$f:application/json"; done)
+
