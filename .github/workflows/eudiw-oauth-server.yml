@@ -111,7 +111,7 @@ jobs:
       # Java-scan krev bygd kode (CBOMKIT_JAVA_REQUIRE_BUILD=true som default),
       # så dependency-JAR-ane blir løyste frå ~/.m2 -> mykje betre dekning.
       - name: Build with Maven
-        run: mvn -B clean package -DskipTests
+        run: mvn -B clean package -DskipTests --file apps/eudiw-oauth-server/pom.xml
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # berre om bygget hentar frå GitHub Packages
 
@@ -134,6 +134,6 @@ jobs:
           # repo-namnet må vera lowercase for ghcr
           REPO=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
           oras push \
-            "ghcr.io/${REPO}/cbom:${{ github.sha }}" \
+            "ghcr.io/${REPO}/cbom-oauth-server:${{ github.sha }}" \
             --artifact-type application/vnd.cyclonedx+json \
             $(for f in *.json; do echo "$f:application/json"; done)
