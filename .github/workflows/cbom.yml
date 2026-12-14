@@ -44,16 +44,16 @@ jobs:
           application-path: apps/${{ inputs.application }}/
           update-snapshots: "true"
           extra-args: -DskipTests
+      - name: Copy dependencies
+        run: mvn -f apps/${{ inputs.application }}/pom.xml dependency:copy-dependencies -DoutputDirectory=${{ github.workspace }}/cbom-deps
 
       - name: Generate CBOM
-        id: cbom
         uses: cbomkit/cbomkit-action@v2.4.0
         env:
-          CBOMKIT_LANGUAGES: java    # java, python, csharp
-          CBOMKIT_OUTPUT_DIR: cbom   # default; skriv cbom.json + cbom-<modul>.json hit
-          # Action skannar heile repoet; ekskluder alle andre appar enn den valde (+ testkode, som er default-ekskludert)
-          CBOMKIT_EXCLUDE: '^apps/(?!${{ inputs.application }}(/|$)).*,.*/src/test/.*'
-
+          CBOMKIT_LANGUAGES: java
+          CBOMKIT_OUTPUT_DIR: cbom
+          CBOMKIT_EXCLUDE: '^apps/(?!${{ inputs.application }}(/|$)).*,.*/src/test/.*,^cbom-deps/.*'
+          CBOMKIT_JAVA_JAR_DIR: cbom-deps
       - name: Install ORAS
         uses: oras-project/setup-oras@v1
 
