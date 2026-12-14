@@ -90,3 +90,49 @@ jobs:
     with:
       docker-file: apps/eudiw-issuer-server/docker/dev.Dockerfile
     secrets: inherit
+
+  cbom-scan:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write     # push til ghcr.io (GitHub Packages)
+      steps:
+        - name: Checkout
+          uses: actions/checkout@v5
+
+        - name: Set up JDK
+          uses: actions/setup-java@v4
+          with:
+            distribution: temurin
+            java-version: '25'
+
+        # Java-scan krev bygd kode (CBOMKIT_JAVA_REQUIRE_BUILD=true som default),
+        # så dependency-JAR-ane blir løyste frå ~/.m2 -> mykje betre dekning.
+        - name: Build with Maven
+          run: mvn -B clean package -DskipTests
+          env:
+            GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # berre om bygget hentar frå GitHub Packages
+
+        - name: Generate CBOM
+          id: cbom
+          uses: cbomkit/cbomkit-action@v2.4.0
+          env:
+            CBOMKIT_LANGUAGES: java    # java, python, csharp
+            CBOMKIT_OUTPUT_DIR: cbom   # default; skriv cbom.json + cbom-<modul>.json hit
+
+        - name: Install ORAS
+          uses: oras-project/setup-oras@v1
+
+        - name: Log in to GitHub Packages (ghcr.io)
+          run: echo "${{ secrets.GITHUB_TOKEN }}" | oras login ghcr.io -u ${{ github.actor }} --password-stdin
+
+        - name: Push CBOM to GitHub Packages
+          working-directory: cbom
+          run: |
+            # repo-namnet må vera lowercase for ghcr
+            REPO=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+            oras push \
+              "ghcr.io/${REPO}/cbom:${{ github.sha }}" \
+              --artifact-type application/vnd.cyclonedx+json \
+              $(for f in *.json; do echo "$f:application/json"; done)
