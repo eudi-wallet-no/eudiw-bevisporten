@@ -21,8 +21,10 @@ done | jq -s 'add' > "$OUT.components.tmp"
 BASE="$DIR/cbom.json"; [ -f "$BASE" ] || BASE="${FILES[0]}"
 
 # Same bom-ref frå fleire modular: slå saman module-property i staden for å miste opplysninga
-jq --slurpfile comps "$OUT.components.tmp" '
-  .components = (
+jq -s --slurpfile comps "$OUT.components.tmp" '
+  [ .[].dependencies[]? ] as $deps
+  | .[0]
+  | .components = (
     $comps[0] | group_by(."bom-ref" // (.type + ":" + .name))
     | map(
         . as $group
@@ -33,10 +35,24 @@ jq --slurpfile comps "$OUT.components.tmp" '
           end
       )
   )
-  | .dependencies = []
+  | .dependencies = (
+      $deps | group_by(.ref)
+      | map(
+          . as $group
+          | .[0]
+          | if any($group[]; .dependsOn != null)
+            then .dependsOn = ([$group[].dependsOn[]?] | unique)
+            else .
+            end
+          | if any($group[]; .provides != null)
+            then .provides = ([$group[].provides[]?] | unique)
+            else .
+            end
+        )
+    )
   | .metadata.properties = ([.metadata.properties[]? | select(.name != "subfolder")])
   | .serialNumber = ("urn:uuid:" + ($uuid))
-' --arg uuid "$(uuidgen | tr 'A-Z' 'a-z')" "$BASE" > "$OUT.tmp"
+' --arg uuid "$(uuidgen | tr 'A-Z' 'a-z')" "$BASE" "${FILES[@]}" > "$OUT.tmp"
 mv "$OUT.tmp" "$OUT"
 rm -f "$OUT.components.tmp"
 echo "Felles CBOM: $(jq '.components | length' "$OUT") komponentar frå ${#FILES[@]} modular -> $OUT"
