@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
-# Slår saman modul-CBOM-ar (cbom_*.json) til éin felles CBOM.
-# Bruk: cbom-merge.sh <cbom-katalog> <ut-fil>
+# Merges the module CBOMs (cbom_*.json) into one CBOM.
+# Usage: cbom-merge.sh <cbom-dir> <output-file>
 set -euo pipefail
 
-DIR="${1:?cbom-katalog manglar}"
-OUT="${2:?ut-fil manglar}"
+DIR="${1:?cbom-dir is missing}"
+OUT="${2:?output-file is missing}"
 
 shopt -s nullglob
 FILES=("$DIR"/cbom_*.json)
-[ ${#FILES[@]} -gt 0 ] || { echo "Ingen cbom_*.json i $DIR" >&2; exit 1; }
+[ ${#FILES[@]} -gt 0 ] || { echo "No cbom_*.json files in $DIR" >&2; exit 1; }
 
-# Ta med modulen (subfolder) som property på kvar komponent, så ein ser kvar funnet kom frå
+# Add the module (subfolder) as a property on each component, to see where a finding came from
 for f in "${FILES[@]}"; do
   jq --arg mod "$(jq -r '[.metadata.properties[]? | select(.name=="subfolder") | .value][0] // "ukjend"' "$f")" '
     (.components // []) | map(.properties = ((.properties // []) + [{"name":"module","value":$mod}]))
   ' "$f"
 done | jq -s 'add' > "$OUT.components.tmp"
 
-# Metadata frå CBOMkit sin samla cbom.json om han finst, elles frå første modul-fil
+# Use metadata from the consolidated CBOMkit cbom.json if present, otherwise from the first module file
 BASE="$DIR/cbom.json"; [ -f "$BASE" ] || BASE="${FILES[0]}"
 
-# Same bom-ref frå fleire modular: slå saman module-property i staden for å miste opplysninga
+# Same bom-ref from several modules: merge the module properties instead of losing the information
 jq -s --slurpfile comps "$OUT.components.tmp" '
   [ .[].dependencies[]? ] as $deps
   | .[0]
@@ -55,4 +55,4 @@ jq -s --slurpfile comps "$OUT.components.tmp" '
 ' --arg uuid "$(uuidgen | tr 'A-Z' 'a-z')" "$BASE" "${FILES[@]}" > "$OUT.tmp"
 mv "$OUT.tmp" "$OUT"
 rm -f "$OUT.components.tmp"
-echo "Felles CBOM: $(jq '.components | length' "$OUT") komponentar frå ${#FILES[@]} modular -> $OUT"
+echo "Merged CBOM: $(jq '.components | length' "$OUT") components from ${#FILES[@]} modules -> $OUT"

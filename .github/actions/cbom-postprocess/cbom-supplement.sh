@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
-# Supplement CBOMkit-CBOM med krypto som CBOMkit ikkje oppdagar (Nimbus JOSE, COSE) og krypto-bibliotek frå dependencies.
-# Bruk: cbom-supplement.sh <app-katalog> <cbom-fil> [dependency-liste]
-#   app-katalog       t.d. apps/eudiw-issuer-server
-#   cbom-fil          CBOM frå CBOMkit som skal utvidast (blir laga om han ikkje finst)
-#   dependency-liste  valfri fil frå `mvn dependency:list -DoutputFile=...`
+# Supplements a CBOMkit CBOM with cryptography that CBOMkit does not detect (Nimbus JOSE, COSE) and with
+# cryptographic libraries from the dependencies.
+# Usage: cbom-supplement.sh <module-dir> <cbom-file> [dependency-list]
+#   module-dir       e.g. apps/my-app
+#   cbom-file        CBOM from CBOMkit to extend (created if it does not exist)
+#   dependency-list  optional file from `mvn dependency:list -DoutputFile=...`
 set -euo pipefail
 
-APP_DIR="${1:?app-katalog manglar}"
-CBOM_FILE="${2:?cbom-fil manglar}"
+MODULE_DIR="${1:?module-dir is missing}"
+CBOM_FILE="${2:?cbom-file is missing}"
 DEP_LIST="${3:-}"
 
-SRC="$APP_DIR/src/main"
+SRC="$MODULE_DIR/src/main"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# Algoritme-konstantar i kjeldekoden: <fil>:<linje>:<Type>.<NAVN>
+# Algorithm constants in source code: <file>:<line>:<Type>.<NAME>
 # Nimbus JOSE (Java) og walt.id/COSE (Kotlin: MDocSigner.kt)
 PATTERN='\b(JWSAlgorithm|JWEAlgorithm|EncryptionMethod|Curve|AlgorithmID|Cose\.Algorithm|Cose\.EllipticCurves|DigestAlgorithm|SignatureAlgorithm|EcCurve)\.[A-Z][A-Za-z0-9_]+'
 if [ -d "$SRC" ]; then
@@ -23,7 +24,7 @@ else
   : > "$WORK/hits.txt"
 fi
 
-# Algoritmar -> cryptographic-asset, ein komponent per namn med alle førekomstar som evidence
+# Algorithms -> cryptographic-asset, one component per symbol with all occurrences as evidence
 jq -R -s '
   split("\n") | map(select(length > 0) | split(":") | {file: .[0], line: (.[1] | tonumber), sym: .[2]})
   | group_by(.sym)
@@ -33,16 +34,16 @@ jq -R -s '
       "name": (.[0].sym | split(".") | last),
       "cryptoProperties": {"assetType": "algorithm"},
       "properties": [
-        {"name": "detected-by", "value": "cbom-supplement.sh (kjeldekode-mønster, ikkje CBOMkit)"},
+        {"name": "detected-by", "value": "cbom-supplement.sh (source code pattern, not CBOMkit)"},
         {"name": "symbol", "value": .[0].sym}
       ],
       "evidence": {"occurrences": map({"location": .file, "line": .line})}
     })
 ' "$WORK/hits.txt" > "$WORK/algorithms.json"
 
-# Krypto-bibliotek frå dependency-lista -> library
+# Cryptographic libraries from the dependency list -> library
 if [ -n "$DEP_LIST" ] && [ -f "$DEP_LIST" ]; then
-  # linjer: "   group:artifact:type:version:scope"
+  # lines: "   group:artifact:type:version:scope"
   { grep -E '^[[:space:]]+[^: ]+:[^: ]+:[^: ]+:[^: ]+:[a-z]+' "$DEP_LIST" || [ "$?" -eq 1 ]; } \
     | sed -E 's/^[[:space:]]+//; s/ -- .*//' \
     | { grep -iE 'nimbus|bouncycastle|bcprov|bcpkix|bcutil|cose|upokecenter|waltid-(crypto|cose|mdoc|sdjwt)|cbor|jose|jwt|sd-jwt|security-crypto|spring-security-(oauth2|crypto)' || [ "$?" -eq 1 ]; } \
@@ -61,10 +62,10 @@ else
   echo '[]' > "$WORK/libs.json"
 fi
 
-# Kopl algoritmar til biblioteket som leverer dei:
-#  - property "library" på kvar algoritme (synleg i verktøy som viser properties)
-#  - dependencies: biblioteket dependsOn algoritmane det leverer
-# Mapping: symbol-prefiks -> regex mot "group:artifact" for biblioteket
+# Link algorithms to the library that provides them:
+#  - property "library" on each algorithm (visible in tools that show properties)
+#  - dependencies: the library dependsOn the algorithms it provides
+# Mapping: symbol prefix -> regex against "group:artifact" of the library
 jq -n --slurpfile alg "$WORK/algorithms.json" --slurpfile libs "$WORK/libs.json" '
   def rules: [
     {sym: "^(JWSAlgorithm|JWEAlgorithm|EncryptionMethod|Curve)\\.", lib: "^com\\.nimbusds:"},
@@ -82,15 +83,15 @@ jq -n --slurpfile alg "$WORK/algorithms.json" --slurpfile libs "$WORK/libs.json"
 jq '.algorithms' "$WORK/linked.json" > "$WORK/algorithms.json"
 jq '.dependencies' "$WORK/linked.json" > "$WORK/deps.json"
 
-# Skjelett dersom CBOMkit ikkje laga fil
+# Skeleton if CBOMkit did not create the file
 if [ ! -f "$CBOM_FILE" ]; then
-  echo "NB: $CBOM_FILE finst ikkje, lagar ny CBOM"
+  echo "Note: $CBOM_FILE does not exist, creating a new CBOM"
   mkdir -p "$(dirname "$CBOM_FILE")"
-  jq -n --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg app "$APP_DIR" \
+  jq -n --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg app "$MODULE_DIR" \
     '{bomFormat:"CycloneDX", specVersion:"1.6", version:1, metadata:{timestamp:$ts, properties:[{name:"subfolder", value:$app}]}, components:[], dependencies:[]}' > "$CBOM_FILE"
 fi
 
-# Slå saman; behald CBOMkit-komponentar ved lik bom-ref
+# Merge; keep the CBOMkit component when the bom-ref is the same
 jq --slurpfile alg "$WORK/algorithms.json" --slurpfile libs "$WORK/libs.json" --slurpfile deps "$WORK/deps.json" '
   .components = (((.components // []) + $alg[0] + $libs[0]) | unique_by(."bom-ref" // (.type + ":" + .name)))
   | .dependencies = (((.dependencies // []) + $deps[0]) | group_by(.ref)
@@ -98,4 +99,4 @@ jq --slurpfile alg "$WORK/algorithms.json" --slurpfile libs "$WORK/libs.json" --
 ' "$CBOM_FILE" > "$WORK/merged.json"
 mv "$WORK/merged.json" "$CBOM_FILE"
 
-echo "Supplement: $(jq length "$WORK/algorithms.json") algoritmar, $(jq length "$WORK/libs.json") bibliotek -> $CBOM_FILE"
+echo "Supplement: $(jq length "$WORK/algorithms.json") algorithms, $(jq length "$WORK/libs.json") libraries -> $CBOM_FILE"

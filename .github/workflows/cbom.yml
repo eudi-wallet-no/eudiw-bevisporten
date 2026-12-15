@@ -1,5 +1,8 @@
-# temp workflow to generate CBOM for eudiw-issuer-server and eudiw-oauth-server, and push to GitHub Packages (ghcr.io)
+# Generate CBOM for one application (manual). Logic lives in ci-cbom-scan.yml.
 name: cbom.yml
+
+permissions: {}
+
 on:
   workflow_dispatch:
     inputs:
@@ -19,73 +22,14 @@ on:
           - eudiw-verifier-demo
           - eudiw-verifier-service
 jobs:
-  cbom-scan:
-    name: CBOM generation
-    runs-on: ubuntu-latest
+  cbom:
     permissions:
       contents: read
-      packages: write     # push til ghcr.io (GitHub Packages)
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # pin@v7.0.1
-
-      - name: Setup Maven environment
-        uses: felleslosninger/github-workflows/.github/actions/setup-maven-env@main
-        with:
-          java-version: 25
-          java-distribution: "liberica"
-          cache-path: "**/pom.xml"
-          server-username: ${{ secrets.GH_PACKAGES_READ_USER }}
-          server-password: ${{ secrets.GH_PACKAGES_READ_PAT }}
-      - name: Maven install
-        uses: felleslosninger/github-workflows/.github/actions/maven-run@main
-        with:
-          goals: clean install
-          application-path: apps/${{ inputs.application }}/
-          update-snapshots: "true"
-          extra-args: -DskipTests
-
-      - name: Copy dependencies
-        run: mvn -f apps/${{ inputs.application }}/pom.xml dependency:copy-dependencies -DoutputDirectory=${{ github.workspace }}/cbom-deps
-
-      - name: List dependencies
-        run: mvn -f apps/${{ inputs.application }}/pom.xml dependency:list -DincludeScope=runtime -DoutputFile=${{ github.workspace }}/dependencies.txt
-
-      - name: Generate CBOM
-        uses: cbomkit/cbomkit-action@v2.4.0
-        env:
-          CBOMKIT_LANGUAGES: java
-          CBOMKIT_OUTPUT_DIR: cbom
-          CBOMKIT_EXCLUDE: '^apps/(?!${{ inputs.application }}(/|$)).*,.*/src/test/.*,^cbom-deps/.*'
-          CBOMKIT_JAVA_JAR_DIR: cbom-deps
-
-      # CBOMkit kjenner ikkje Nimbus JOSE/COSE: legg til algoritmar frå kjeldekode og krypto-bibliotek frå dependencies
-      - name: Supplement CBOM (Nimbus/COSE)
-        env:
-          APPLICATION: ${{ inputs.application }}
-        run: |
-          # CBOMkit køyrer som root i Docker; gjer cbom/ skrivbar for runner-brukaren
-          sudo chown -R "$(id -u):$(id -g)" cbom
-          .github/scripts/cbom-supplement.sh \
-            "apps/${APPLICATION}" \
-            "cbom/cbom_apps.${APPLICATION}.json" \
-            dependencies.txt
-
-      - name: Install ORAS
-        uses: oras-project/setup-oras@v1
-
-      - name: Log in to GitHub Packages (ghcr.io)
-        run: echo "${{ github.token }}" | oras login ghcr.io -u ${{ github.actor }} --password-stdin
-
-      - name: Push CBOM to GitHub Packages
-        working-directory: cbom
-        env:
-          APPLICATION: ${{ inputs.application }}
-        run: |
-          # repo-namnet må vera lowercase for ghcr
-          REPO=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
-          oras push \
-            "ghcr.io/${REPO}/cbom-${APPLICATION}:${{ github.sha }}" \
-            --artifact-type application/vnd.cyclonedx+json \
-            $(for f in *.json; do echo "$f:application/json"; done)
-
+      packages: write
+    # When moved: felleslosninger/github-workflows/.github/workflows/ci-cbom-scan.yml@main
+    uses: ./.github/workflows/ci-cbom-scan.yml
+    with:
+      modules: apps/${{ inputs.application }}
+      artifact-name: cbom-${{ inputs.application }}
+      push: true
+    secrets: inherit
