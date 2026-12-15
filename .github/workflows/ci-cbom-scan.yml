@@ -120,7 +120,7 @@ jobs:
           if [ -n "${MODULES// /}" ]; then
             list="$(printf '%s\n' $MODULES)"
           else
-            list="$(ls -d libs/*/ apps/*/ 2>/dev/null | sed 's#/$##')"
+            list="$(ls -dU libs/*/ apps/*/ 2>/dev/null | sed 's#/$##')"
           fi
 
           : > cbom-modules.txt
