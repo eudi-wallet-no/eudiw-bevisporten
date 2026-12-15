@@ -43,9 +43,9 @@ jq -R -s '
 # Krypto-bibliotek frå dependency-lista -> library
 if [ -n "$DEP_LIST" ] && [ -f "$DEP_LIST" ]; then
   # linjer: "   group:artifact:type:version:scope"
-  grep -E '^\s+[^: ]+:[^: ]+:[^: ]+:[^: ]+:[a-z]+' "$DEP_LIST" \
-    | sed -E 's/^\s+//; s/ -- .*//' \
-    | grep -iE 'nimbus|bouncycastle|bcprov|bcpkix|bcutil|cose|upokecenter|cbor|jose|jwt|sd-jwt|security-crypto|spring-security-(oauth2|crypto)' \
+  grep -E '^[[:space:]]+[^: ]+:[^: ]+:[^: ]+:[^: ]+:[a-z]+' "$DEP_LIST" \
+    | sed -E 's/^[[:space:]]+//; s/ -- .*//' \
+    | grep -iE 'nimbus|bouncycastle|bcprov|bcpkix|bcutil|cose|upokecenter|waltid-(crypto|cose|mdoc|sdjwt)|cbor|jose|jwt|sd-jwt|security-crypto|spring-security-(oauth2|crypto)' \
     | jq -R -s '
         split("\n") | map(select(length > 0) | split(":") | {g: .[0], a: .[1], v: .[3]})
         | unique_by(.g + ":" + .a)
@@ -61,6 +61,27 @@ else
   echo '[]' > "$WORK/libs.json"
 fi
 
+# Kopl algoritmar til biblioteket som leverer dei:
+#  - property "library" på kvar algoritme (synleg i verktøy som viser properties)
+#  - dependencies: biblioteket dependsOn algoritmane det leverer
+# Mapping: symbol-prefiks -> regex mot "group:artifact" for biblioteket
+jq -n --slurpfile alg "$WORK/algorithms.json" --slurpfile libs "$WORK/libs.json" '
+  def rules: [
+    {sym: "^(JWSAlgorithm|JWEAlgorithm|EncryptionMethod|Curve)\\.", lib: "^com\\.nimbusds:"},
+    {sym: "^(Cose\\.|DigestAlgorithm\\.|SignatureAlgorithm\\.|EcCurve\\.)", lib: "^id\\.walt"},
+    {sym: "^AlgorithmID\\.", lib: "cose|upokecenter"}
+  ];
+  def provides($lib; $a):
+    ($a.properties | map(select(.name == "symbol").value)[0]) as $sym
+    | any(rules[]; . as $r | ($sym | test($r.sym)) and (($lib.group + ":" + $lib.name) | test($r.lib)));
+  ($libs[0]) as $L
+  | ($alg[0] | map(. as $a | .properties += ([$L[] | select(provides(.; $a)) | {"name": "library", "value": (.name + "@" + .version)}]))) as $A
+  | {algorithms: $A,
+     dependencies: [$L[] | . as $l | {ref: ."bom-ref", dependsOn: [$A[] | select(provides($l; .)) | ."bom-ref"]} | select(.dependsOn | length > 0)]}
+' > "$WORK/linked.json"
+jq '.algorithms' "$WORK/linked.json" > "$WORK/algorithms.json"
+jq '.dependencies' "$WORK/linked.json" > "$WORK/deps.json"
+
 # Skjelett dersom CBOMkit ikkje laga fil
 if [ ! -f "$CBOM_FILE" ]; then
   echo "NB: $CBOM_FILE finst ikkje, lagar ny CBOM"
@@ -70,8 +91,10 @@ if [ ! -f "$CBOM_FILE" ]; then
 fi
 
 # Slå saman; behald CBOMkit-komponentar ved lik bom-ref
-jq --slurpfile alg "$WORK/algorithms.json" --slurpfile libs "$WORK/libs.json" '
+jq --slurpfile alg "$WORK/algorithms.json" --slurpfile libs "$WORK/libs.json" --slurpfile deps "$WORK/deps.json" '
   .components = (((.components // []) + $alg[0] + $libs[0]) | unique_by(."bom-ref" // (.type + ":" + .name)))
+  | .dependencies = (((.dependencies // []) + $deps[0]) | group_by(.ref)
+      | map({ref: .[0].ref, dependsOn: ([.[].dependsOn[]?] | unique)}))
 ' "$CBOM_FILE" > "$WORK/merged.json"
 mv "$WORK/merged.json" "$CBOM_FILE"
 
