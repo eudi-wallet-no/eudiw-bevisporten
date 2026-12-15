@@ -17,22 +17,42 @@ for f in "${FILES[@]}"; do
   ' "$f"
 done | jq -s 'add' > "$OUT.components.tmp"
 
-# Dependencies frå alle modular, slått saman per ref
-for f in "${FILES[@]}"; do jq '.dependencies // []' "$f"; done | jq -s 'add' > "$OUT.deps.tmp"
-
 # Metadata frå CBOMkit sin samla cbom.json om han finst, elles frå første modul-fil
 BASE="$DIR/cbom.json"; [ -f "$BASE" ] || BASE="${FILES[0]}"
 
 # Same bom-ref frå fleire modular: slå saman module-property i staden for å miste opplysninga
-jq --slurpfile comps "$OUT.components.tmp" --slurpfile deps "$OUT.deps.tmp" '
-  .components = (
+jq -s --slurpfile comps "$OUT.components.tmp" '
+  [ .[].dependencies[]? ] as $deps
+  | .[0]
+  | .components = (
     $comps[0] | group_by(."bom-ref" // (.type + ":" + .name))
-    | map(.[0] + {properties: ([.[].properties[]?] | unique)})
+    | map(
+        . as $group
+        | .[0] + {properties: ([.[].properties[]?] | unique)}
+        | if any($group[]; .evidence.occurrences? != null)
+          then .evidence.occurrences = ([$group[].evidence.occurrences[]?] | unique)
+          else .
+          end
+      )
   )
-  | .dependencies = ($deps[0] | group_by(.ref) | map({ref: .[0].ref, dependsOn: ([.[].dependsOn[]?] | unique)}))
+  | .dependencies = (
+      $deps | group_by(.ref)
+      | map(
+          . as $group
+          | .[0]
+          | if any($group[]; .dependsOn != null)
+            then .dependsOn = ([$group[].dependsOn[]?] | unique)
+            else .
+            end
+          | if any($group[]; .provides != null)
+            then .provides = ([$group[].provides[]?] | unique)
+            else .
+            end
+        )
+    )
   | .metadata.properties = ([.metadata.properties[]? | select(.name != "subfolder")])
   | .serialNumber = ("urn:uuid:" + ($uuid))
-' --arg uuid "$(uuidgen | tr 'A-Z' 'a-z')" "$BASE" > "$OUT.tmp"
+' --arg uuid "$(uuidgen | tr 'A-Z' 'a-z')" "$BASE" "${FILES[@]}" > "$OUT.tmp"
 mv "$OUT.tmp" "$OUT"
-rm -f "$OUT.components.tmp" "$OUT.deps.tmp"
+rm -f "$OUT.components.tmp"
 echo "Felles CBOM: $(jq '.components | length' "$OUT") komponentar frå ${#FILES[@]} modular -> $OUT"

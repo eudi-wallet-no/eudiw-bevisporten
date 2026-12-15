@@ -43,9 +43,9 @@ jq -R -s '
 # Krypto-bibliotek frå dependency-lista -> library
 if [ -n "$DEP_LIST" ] && [ -f "$DEP_LIST" ]; then
   # linjer: "   group:artifact:type:version:scope"
-  grep -E '^[[:space:]]+[^: ]+:[^: ]+:[^: ]+:[^: ]+:[a-z]+' "$DEP_LIST" \
+  { grep -E '^[[:space:]]+[^: ]+:[^: ]+:[^: ]+:[^: ]+:[a-z]+' "$DEP_LIST" || [ "$?" -eq 1 ]; } \
     | sed -E 's/^[[:space:]]+//; s/ -- .*//' \
-    | grep -iE 'nimbus|bouncycastle|bcprov|bcpkix|bcutil|cose|upokecenter|waltid-(crypto|cose|mdoc|sdjwt)|cbor|jose|jwt|sd-jwt|security-crypto|spring-security-(oauth2|crypto)' \
+    | { grep -iE 'nimbus|bouncycastle|bcprov|bcpkix|bcutil|cose|upokecenter|waltid-(crypto|cose|mdoc|sdjwt)|cbor|jose|jwt|sd-jwt|security-crypto|spring-security-(oauth2|crypto)' || [ "$?" -eq 1 ]; } \
     | jq -R -s '
         split("\n") | map(select(length > 0) | split(":") | {g: .[0], a: .[1], v: .[3]})
         | unique_by(.g + ":" + .a)
@@ -94,7 +94,7 @@ fi
 jq --slurpfile alg "$WORK/algorithms.json" --slurpfile libs "$WORK/libs.json" --slurpfile deps "$WORK/deps.json" '
   .components = (((.components // []) + $alg[0] + $libs[0]) | unique_by(."bom-ref" // (.type + ":" + .name)))
   | .dependencies = (((.dependencies // []) + $deps[0]) | group_by(.ref)
-      | map({ref: .[0].ref, dependsOn: ([.[].dependsOn[]?] | unique)}))
+      | map(.[0] + {dependsOn: ([.[].dependsOn[]?] | unique)}))
 ' "$CBOM_FILE" > "$WORK/merged.json"
 mv "$WORK/merged.json" "$CBOM_FILE"
 
