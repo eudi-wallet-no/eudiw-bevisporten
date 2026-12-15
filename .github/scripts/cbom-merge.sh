@@ -24,7 +24,14 @@ BASE="$DIR/cbom.json"; [ -f "$BASE" ] || BASE="${FILES[0]}"
 jq --slurpfile comps "$OUT.components.tmp" '
   .components = (
     $comps[0] | group_by(."bom-ref" // (.type + ":" + .name))
-    | map(.[0] + {properties: ([.[].properties[]?] | unique)})
+    | map(
+        . as $group
+        | .[0] + {properties: ([.[].properties[]?] | unique)}
+        | if any($group[]; .evidence.occurrences? != null)
+          then .evidence.occurrences = ([$group[].evidence.occurrences[]?] | unique)
+          else .
+          end
+      )
   )
   | .dependencies = []
   | .metadata.properties = ([.metadata.properties[]? | select(.name != "subfolder")])
