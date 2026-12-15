@@ -1,0 +1,96 @@
+# Genererer éin felles CBOM for alle applikasjonar og bibliotek i monorepoet, og pushar han til GitHub Packages (ghcr.io)
+name: cbom-repo.yml
+on:
+  workflow_dispatch:
+    inputs:
+      push:
+        type: boolean
+        description: Push CBOM til ghcr.io
+        default: true
+jobs:
+  cbom-repo:
+    name: CBOM generation (alle moduler)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write     # push til ghcr.io (GitHub Packages)
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # pin@v7.0.1
+
+      - name: Setup Maven environment
+        uses: felleslosninger/github-workflows/.github/actions/setup-maven-env@main
+        with:
+          java-version: 25
+          java-distribution: "liberica"
+          cache-path: "**/pom.xml"
+          server-username: ${{ secrets.GH_PACKAGES_READ_USER }}
+          server-password: ${{ secrets.GH_PACKAGES_READ_PAT }}
+
+      # Ingen rot-pom: kvar modul er eit eige Maven-prosjekt. Bibliotek først, slik at appane finn dei.
+      - name: Build modules, copy and list dependencies
+        run: |
+          set -euo pipefail
+          mkdir -p cbom-deps deps
+          for dir in libs/*/ apps/*/; do
+            [ -f "${dir}pom.xml" ] || continue
+            name="$(basename "$dir")"
+            echo "::group::${dir}"
+            mvn -B -U -f "${dir}pom.xml" clean install -DskipTests
+            mvn -B -f "${dir}pom.xml" dependency:copy-dependencies -DoutputDirectory="${GITHUB_WORKSPACE}/cbom-deps"
+            mvn -B -f "${dir}pom.xml" dependency:list -DincludeScope=runtime -DoutputFile="${GITHUB_WORKSPACE}/deps/${name}.txt"
+            echo "::endgroup::"
+          done
+
+      # Skannar heile repoet; éin CBOM per modul + éin samla (cbom.json)
+      - name: Generate CBOM
+        uses: cbomkit/cbomkit-action@v2.4.0
+        env:
+          CBOMKIT_LANGUAGES: java
+          CBOMKIT_OUTPUT_DIR: cbom
+          CBOMKIT_EXCLUDE: '.*/src/test/.*,^cbom-deps/.*,^deps/.*'
+          CBOMKIT_JAVA_JAR_DIR: cbom-deps
+
+      # CBOMkit kjenner ikkje Nimbus JOSE/COSE: legg til algoritmar frå kjeldekode og krypto-bibliotek frå dependencies
+      - name: Supplement module CBOMs (Nimbus/COSE)
+        run: |
+          # CBOMkit køyrer som root i Docker; gjer cbom/ skrivbar for runner-brukaren
+          sudo chown -R "$(id -u):$(id -g)" cbom
+          set -euo pipefail
+          for dir in libs/*/ apps/*/; do
+            [ -f "${dir}pom.xml" ] || continue
+            dir="${dir%/}"
+            .github/scripts/cbom-supplement.sh \
+              "$dir" \
+              "cbom/cbom_${dir//\//.}.json" \
+              "deps/$(basename "$dir").txt"
+          done
+
+      - name: Merge into one CBOM
+        run: .github/scripts/cbom-merge.sh cbom cbom/cbom-repo.json
+
+      - name: Upload CBOM as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cbom-repo
+          path: cbom/*.json
+          if-no-files-found: error
+
+      - name: Install ORAS
+        if: ${{ inputs.push }}
+        uses: oras-project/setup-oras@v1
+
+      - name: Log in to GitHub Packages (ghcr.io)
+        if: ${{ inputs.push }}
+        run: echo "${{ github.token }}" | oras login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      - name: Push CBOM to GitHub Packages
+        if: ${{ inputs.push }}
+        working-directory: cbom
+        run: |
+          # repo-namnet må vera lowercase for ghcr
+          REPO=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          oras push \
+            "ghcr.io/${REPO}/cbom-repo:${{ github.sha }}" \
+            --artifact-type application/vnd.cyclonedx+json \
+            $(for f in *.json; do echo "$f:application/json"; done)
