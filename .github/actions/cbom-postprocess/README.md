@@ -1,6 +1,6 @@
 # GitHub Action: CBOM postprocess
 
-Author: **Digdir Platform Team**
+Author: **Digdir Digital lommebok Team**
 
 ## Description
 

@@ -1,6 +1,6 @@
 name: CBOM Postprocess
 description: Supplements CBOMkit output with cryptography that CBOMkit does not detect (Nimbus JOSE, COSE/walt.id, cryptographic libraries) and merges the module CBOMs into one CBOM
-author: Digdir Platform Team
+author: Digdir Digital lommebok Team
 
 inputs:
   modules-file:
