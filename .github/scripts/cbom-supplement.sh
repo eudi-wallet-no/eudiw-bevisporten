@@ -43,9 +43,9 @@ jq -R -s '
 # Krypto-bibliotek frå dependency-lista -> library
 if [ -n "$DEP_LIST" ] && [ -f "$DEP_LIST" ]; then
   # linjer: "   group:artifact:type:version:scope"
-  grep -E '^\s+[^: ]+:[^: ]+:[^: ]+:[^: ]+:[a-z]+' "$DEP_LIST" \
+  { grep -E '^\s+[^: ]+:[^: ]+:[^: ]+:[^: ]+:[a-z]+' "$DEP_LIST" || [ "$?" -eq 1 ]; } \
     | sed -E 's/^\s+//; s/ -- .*//' \
-    | grep -iE 'nimbus|bouncycastle|bcprov|bcpkix|bcutil|cose|upokecenter|cbor|jose|jwt|sd-jwt|security-crypto|spring-security-(oauth2|crypto)' \
+    | { grep -iE 'nimbus|bouncycastle|bcprov|bcpkix|bcutil|cose|upokecenter|cbor|jose|jwt|sd-jwt|security-crypto|spring-security-(oauth2|crypto)' || [ "$?" -eq 1 ]; } \
     | jq -R -s '
         split("\n") | map(select(length > 0) | split(":") | {g: .[0], a: .[1], v: .[3]})
         | unique_by(.g + ":" + .a)
