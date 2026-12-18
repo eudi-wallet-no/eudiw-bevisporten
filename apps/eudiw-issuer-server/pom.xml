@@ -17,7 +17,7 @@
 
     <properties>
         <java.version>25</java.version>
-        <kotlin.version>2.4.21</kotlin.version>
+        <kotlin.version>2.5.0</kotlin.version>
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
         <properties-maven-plugin.version>1.2.1</properties-maven-plugin.version>
         <lombok.version>1.18.48</lombok.version>
@@ -28,8 +28,8 @@
         <springdoc.version>3.2.1</springdoc.version>
         <bcpkix-jdk18on.version>1.87</bcpkix-jdk18on.version>
         <bcprov-jdk18on.version>1.87</bcprov-jdk18on.version>
-        <nimbus-jose-jwt.version>10.10</nimbus-jose-jwt.version>
-        <oauth2-oidc-sdk.version>11.39</oauth2-oidc-sdk.version>
+        <nimbus-jose-jwt.version>10.11</nimbus-jose-jwt.version>
+        <oauth2-oidc-sdk.version>11.39.1</oauth2-oidc-sdk.version>
         <!-- Same walt.id version as token-status-list-validator-lib; mixed walt.id versions break at runtime -->
         <waltid.version>1.2.0</waltid.version>
         <!-- Overrides Spring Boot managed version; walt.id 1.2.x is built against their kotlinx-serialization fork (CWT needs CborObjectAsArray) -->
@@ -40,9 +40,9 @@
         <kotlinx-datetime-jvm.version>0.8.0-0.6.x-compat</kotlinx-datetime-jvm.version>
         <kotlinx-serialization-json-jvm.version>${kotlin-serialization.version}</kotlinx-serialization-json-jvm.version>
         <idporten-log-audit.version>4.0.6</idporten-log-audit.version>
-        <idporten-lib-keystore-spring-boot-4.version>3.0.0</idporten-lib-keystore-spring-boot-4.version>
+        <idporten-lib-keystore-spring-boot-4.version>3.1.0</idporten-lib-keystore-spring-boot-4.version>
         <netty.version>4.2.15.Final</netty.version>
-        <token-status-list-validator-lib.version>0.0.4</token-status-list-validator-lib.version>
+        <token-status-list-validator-lib.version>0.0.5</token-status-list-validator-lib.version>
     </properties>
 
     <dependencies>
