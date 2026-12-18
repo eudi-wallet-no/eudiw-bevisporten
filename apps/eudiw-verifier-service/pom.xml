@@ -16,17 +16,17 @@
         <java.version>25</java.version>
         <tomcat.version>11.0.24</tomcat.version>
         <maven.compiler.proc>full</maven.compiler.proc>
-        <kotlin.version>2.4.21</kotlin.version>
+        <kotlin.version>2.5.0</kotlin.version>
         <!-- walt.id 1.2.x is built against their kotlinx-serialization fork (adds CborElement used by mdoc-credentials2) -->
         <kotlin-serialization.version>1.11.1-waltid-20260811</kotlin-serialization.version>
         <kotlinx-serialization-json-jvm.version>${kotlin-serialization.version}</kotlinx-serialization-json-jvm.version>
         <!-- walt.id 1.2.x is compiled against kotlinx-coroutines 1.11 -->
         <kotlin-coroutines.version>1.11.0</kotlin-coroutines.version>
-        <idporten.keystore.version>3.0.0</idporten.keystore.version>
+        <idporten.keystore.version>3.1.0</idporten.keystore.version>
         <idporten-actuator-starter.version>3.1.2</idporten-actuator-starter.version>
         <idporten-access-log.version>4.0.9</idporten-access-log.version>
         <idporten-log-audit.version>4.0.6</idporten-log-audit.version>
-        <oauth2-oidc-sdk.version>11.39</oauth2-oidc-sdk.version>
+        <oauth2-oidc-sdk.version>11.39.1</oauth2-oidc-sdk.version>
         <waltid-mdoc-credentials2-jvm.version>1.2.0</waltid-mdoc-credentials2-jvm.version>
         <waltid-digital-credentials-jvm.version>1.2.0</waltid-digital-credentials-jvm.version>
         <waltid-verification-policies2-vp-jvm.version>1.2.0</waltid-verification-policies2-vp-jvm.version>
@@ -39,7 +39,7 @@
         <dss.validation.version>6.4</dss.validation.version>
         <opentelemetry-api.version>1.68.0</opentelemetry-api.version>
         <surefire.plugin.version>3.5.3</surefire.plugin.version>
-        <token-status-list-validator-lib.version>0.0.4</token-status-list-validator-lib.version>
+        <token-status-list-validator-lib.version>0.0.5</token-status-list-validator-lib.version>
         <trustlist-validator-lib.version>0.0.5</trustlist-validator-lib.version>
     </properties>
     <dependencies>
