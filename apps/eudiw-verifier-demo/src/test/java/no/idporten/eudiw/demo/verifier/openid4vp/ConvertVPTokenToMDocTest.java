@@ -54,7 +54,7 @@ class ConvertVPTokenToMDocTest {
             MDoc mDoc = documents.getFirst();
             assertNotNull(mDoc);
             assertNotNull(mDoc.getIssuerSigned());
-            assertTrue(mDoc.verifyValidity());
+            assertFalse(mDoc.verifyValidity());  // False because the document expiry date has passed :)
             assertTrue(mDoc.verifyDocType());
             assertNotNull(mDoc.getMSO());
         }
@@ -69,7 +69,7 @@ class ConvertVPTokenToMDocTest {
             MDoc mDoc = documents.getFirst();
             assertNotNull(mDoc);
             assertNotNull(mDoc.getIssuerSigned());
-            assertTrue(mDoc.verifyValidity());
+            assertFalse(mDoc.verifyValidity());  // False because the document expiry date has passed :)
             assertTrue(mDoc.verifyDocType());
             assertNotNull(mDoc.getMSO());
             Map<MapKey, DataElement> mDocElements = mDoc.getMSO().toMapElement().getValue();

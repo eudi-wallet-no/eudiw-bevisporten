@@ -26,7 +26,6 @@ vcverifier:
         - personal_administrative_number
         - family_name
         - given_name
-        - middle_name
         - birthdate
         - date_of_expiry
         - date_of_issuance

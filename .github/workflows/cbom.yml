@@ -1,0 +1,35 @@
+# Generate CBOM for one application (manual). Logic lives in ci-cbom-scan.yml.
+name: cbom.yml
+
+permissions: {}
+
+on:
+  workflow_dispatch:
+    inputs:
+      application:
+        type: choice
+        description: Application to generate CBOM for
+        required: true
+        options:
+          - eudiw-authoritativ-sources-connector
+          - eudiw-byob-service
+          - eudiw-idporten-login
+          - eudiw-issuer-server
+          - eudiw-issuer-ui
+          - eudiw-issuer-ui-demo
+          - eudiw-oauth-server
+          - eudiw-status-list
+          - eudiw-verifier-demo
+          - eudiw-verifier-service
+jobs:
+  cbom:
+    permissions:
+      contents: read
+      packages: write
+    # When moved: felleslosninger/github-workflows/.github/workflows/ci-cbom-scan.yml@main
+    uses: ./.github/workflows/ci-cbom-scan.yml
+    with:
+      modules: apps/${{ inputs.application }}
+      artifact-name: cbom-${{ inputs.application }}
+      push: true
+    secrets: inherit
