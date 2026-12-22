@@ -9,11 +9,11 @@ import java.util.Objects;
 /**
  * Validates certificates against the signed ETSI 119 602 list given by the {@link TrustlistValidatorConfig}.
  */
-public class TrustlistValidator implements AutoCloseable {
+public class TrustlistValidator602 implements AutoCloseable {
 
     private final Etsi602Client client;
 
-    public TrustlistValidator(TrustlistValidatorConfig config) {
+    public TrustlistValidator602(TrustlistValidatorConfig config) {
         this.client = new Etsi602Client(TrustlistException.requireNonNull(config, "Configuration is required"));
     }
 

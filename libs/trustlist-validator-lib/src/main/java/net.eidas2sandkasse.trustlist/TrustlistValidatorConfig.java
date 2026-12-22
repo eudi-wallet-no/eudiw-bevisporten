@@ -18,7 +18,7 @@ import java.time.Duration;
  * @param readTimeout total request timeout for trustlist endpoints, default 5 seconds
  * @param cacheEnabled cache HTTP responses according to their cache headers
  */
-public record TrustlistValidatorConfig(TrustlistType listType,
+public record TrustlistValidatorConfig(TrustlistType602 listType,
                                        URI uri,
                                        X509Certificate listSigningCertificate,
                                        Duration connectTimeout,
@@ -44,7 +44,7 @@ public record TrustlistValidatorConfig(TrustlistType listType,
     /**
      * Default timeouts and caching enabled.
      */
-    public static TrustlistValidatorConfig of(TrustlistType listType, URI uri, X509Certificate listSigningCertificate) {
+    public static TrustlistValidatorConfig of(TrustlistType602 listType, URI uri, X509Certificate listSigningCertificate) {
         return new TrustlistValidatorConfig(listType, uri, listSigningCertificate, null, null, true);
     }
 
