@@ -1,14 +1,14 @@
 # trustlist-validator-lib
 
-Validates a certificate or certificate chain against a signed ETSI TS 119 602 PID providers list or
-wallet providers list.
-The implementation uses the EUDI ETSI 119 6x2 library, currently version `0.5.0-alpha.1`.
+Validates certificate chains against signed ETSI TS 119 602 PID or wallet providers lists in
+JSON/JWS format, and standalone ETSI TS 119 612 Trusted Lists in XML format. ETSI TS 119 602 JSON
+validation uses the EUDI ETSI 119 6x2 library, currently version `0.5.0-alpha.1`.
 
-## Usage
+## ETSI TS 119 602 JSON
 
-One validator instance checks one list. `TrustlistValidatorConfig` holds the list type, the list URI
-and the certificate of the list signer. Configure the signing certificate independently of the
-downloaded list. Do not take it from the list's own JWS header: a valid signature alone does not
+One validator instance checks one list. `TrustlistValidatorConfig` holds the list type, list URI
+and certificate of the list signer. Configure the signing certificate independently of the
+downloaded list. Do not take it from the list's JWS header: a valid signature alone does not
 establish trust in the signer.
 
 ```java
@@ -23,8 +23,8 @@ try (TrustlistValidator validator = new TrustlistValidator(
 ```
 
 `TrustlistValidatorConfig` has a single constructor, so application config can bind it directly from
-configuration files. Use `TrustlistValidatorConfig.certificateFromPem(...)` to convert a PEM certificate,
-for example in a Spring `Converter<String, X509Certificate>`:
+configuration files. Use `TrustlistValidatorConfig.certificateFromPem(...)` to convert a PEM
+certificate, for example in a Spring `Converter<String, X509Certificate>`:
 
 ```yaml
 wallet-provider-lote:
@@ -41,30 +41,48 @@ wallet-provider-lote:
 signers of PIDs or wallet attestations, `REVOCATION` for signers of revocation information such as
 status lists.
 
-A `false` result means the certificate was not trusted. Invalid or missing configuration and
-arguments, and loading, signature, format and other indeterminate errors, throw
-`TrustlistException`. Close the validator when it is no longer needed.
+## ETSI TS 119 612 XML
 
-`TrustlistValidatorConfig` also controls connection and total request timeouts (default 3 and
-5 seconds when `null`) and HTTP caching. Caching follows response cache headers; cached responses
-are checked again for signature and expiration on every validation. List expiration is strict.
+`Trustlist612Config` and `Etsi612Client` validate a standalone signed Trusted List. The signing
+certificate is configured independently of the downloaded list. This client supports EAA issuance
+services with recognised status:
 
-## Scope and limitations
+```java
+Trustlist612Config config = new Trustlist612Config(
+        URI.create("https://example.test/trusted-list.xml"),
+        listSigningCertificate,
+        null,
+        null);
 
-- Accepts compact signed JWS containing a 119 602 JSON LoTE, over HTTPS without redirects.
-  The caller must choose a trusted list URL and signing certificate.
-- Checks the list type and status determination approach for the configured `TrustlistType`,
-  and rejects lists with explicit service statuses or pointers to other lists. Only the
-  certificates of the requested `TrustlistService` are used as trust anchors.
-  Other 602 profiles and 612 lists are not implemented.
-- Checks the list signature, issue time and `NextUpdate`; it does not persist sequence numbers
-  or protect against replay of an older, still-valid signed list.
-- A listed certificate is directly trusted by exact DER match after its validity period is
-  checked. Direct trust does not perform certificate revocation checks or enforce the full ETSI
-  PID certificate profile. For a listed CA, PKIX validation uses the JDK's default revocation
-  checking. An undetermined revocation status is an error.
-- This library is not yet wired into `eudiw-verifier-service`; its existing trust list handling
-  remains unchanged.
+try (Etsi612Client validator = new Etsi612Client(config)) {
+    boolean trusted = validator.validate(certificateChain, TrustlistService.ISSUANCE);
+}
+```
+
+The client rejects redirects, bounds XML downloads to 32 MiB, checks the XML signature against the
+configured signer, validates the Trusted List schema and freshness, and uses the shared certificate
+chain validation implementation. Only `TrustlistService.ISSUANCE` is supported for 612 lists.
+This API validates a standalone list; LOTL discovery and synchronization are not implemented here.
+
+## Results and limitations
+
+A `false` result means the certificate chain was not trusted. Invalid configuration, malformed or
+unavailable lists, signature failures and indeterminate validation errors are reported as
+exceptions. Close clients when they are no longer needed.
+
+For 602, the library accepts compact signed JWS containing a JSON LoTE over HTTPS without redirects.
+The caller must choose a trusted list URL and signing certificate. It checks the configured list
+type and status determination approach, rejects explicit service statuses and pointers, and only
+uses certificates from the requested service type. Other 602 profiles are not implemented.
+
+For 612, the configured list is checked for its issue and next-update times; list sequence numbers
+are not persisted and rollback to an older still-valid list is not prevented. Neither list client
+adds trust in the list signer from the downloaded document.
+
+A listed certificate is directly trusted by exact DER match after its validity period is checked.
+Direct trust does not perform certificate revocation checks or enforce the full ETSI PID certificate
+profile. For a listed CA, PKIX validation uses the JDK's default revocation checking. An undetermined
+revocation status is an error.
 
 ## Tests
 
