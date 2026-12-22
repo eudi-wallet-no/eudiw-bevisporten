@@ -1,6 +1,7 @@
 package net.eidas2sandkasse.trustlist;
 
 import net.eidas2sandkasse.trustlist.etsi.Etsi602Client;
+import net.eidas2sandkasse.trustlist.etsi.TrustlistClient;
 
 import java.security.cert.X509Certificate;
 import java.util.List;
@@ -11,7 +12,7 @@ import java.util.Objects;
  */
 public class TrustlistValidator implements AutoCloseable {
 
-    private final Etsi602Client client;
+    private final TrustlistClient client;
 
     public TrustlistValidator(TrustlistValidatorConfig config) {
         this.client = new Etsi602Client(TrustlistException.requireNonNull(config, "Configuration is required"));

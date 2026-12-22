@@ -1,7 +1,7 @@
 # trustlist-validator-lib
 
 Validates a certificate or certificate chain against a signed ETSI TS 119 602 PID providers list or
-wallet providers list.
+wallet providers list in JSON/JWS format.
 The implementation uses the EUDI ETSI 119 6x2 library, currently version `0.5.0-alpha.1`.
 
 ## Usage
@@ -51,7 +51,7 @@ are checked again for signature and expiration on every validation. List expirat
 
 ## Scope and limitations
 
-- Accepts compact signed JWS containing a 119 602 JSON LoTE, over HTTPS without redirects.
+- Accepts compact signed JWS containing a 119 602 JSON LoTE over HTTPS without redirects.
   The caller must choose a trusted list URL and signing certificate.
 - Checks the list type and status determination approach for the configured `TrustlistType`,
   and rejects lists with explicit service statuses or pointers to other lists. Only the

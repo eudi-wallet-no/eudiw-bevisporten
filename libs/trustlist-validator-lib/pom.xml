@@ -12,6 +12,7 @@
         <kotlin.version>2.4.21</kotlin.version>
         <etsi.version>0.5.0-alpha.1</etsi.version>
         <ktor.version>3.6.0</ktor.version>
+        <dss.version>6.5</dss.version>
         <bouncycastle.bcprov.version>1.85</bouncycastle.bcprov.version>
         <bouncycastle.bcpkix.version>1.85</bouncycastle.bcpkix.version>
     </properties>
@@ -21,6 +22,16 @@
             <groupId>eu.europa.ec.eudi</groupId>
             <artifactId>etsi-119602-consultation-jvm</artifactId>
             <version>${etsi.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>eu.europa.ec.eudi</groupId>
+            <artifactId>etsi-1196x2-consultation-dss-jvm</artifactId>
+            <version>${etsi.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>eu.europa.ec.joinup.sd-dss</groupId>
+            <artifactId>dss-utils-apache-commons</artifactId>
+            <version>${dss.version}</version>
         </dependency>
         <dependency>
             <groupId>io.ktor</groupId>

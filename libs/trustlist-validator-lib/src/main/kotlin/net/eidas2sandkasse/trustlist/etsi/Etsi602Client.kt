@@ -9,11 +9,6 @@ import eu.europa.ec.eudi.etsi119602.consultation.LoTELoadResult
 import eu.europa.ec.eudi.etsi119602.consultation.VerifyJwtSignature
 import eu.europa.ec.eudi.etsi119602.consultation.defaultCreateTrustAnchors
 import eu.europa.ec.eudi.etsi119602.datamodel.Uri
-import eu.europa.ec.eudi.etsi1196x2.consultation.NonEmptyList
-import eu.europa.ec.eudi.etsi1196x2.consultation.CertificationChainValidation
-import eu.europa.ec.eudi.etsi1196x2.consultation.ValidateCertificateChainUsingDirectTrustJvm
-import eu.europa.ec.eudi.etsi1196x2.consultation.ValidateCertificateChainUsingPKIXJvm
-import eu.europa.ec.eudi.etsi1196x2.consultation.trusted
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.java.Java
@@ -29,14 +24,13 @@ import net.eidas2sandkasse.trustlist.TrustlistService
 import net.eidas2sandkasse.trustlist.TrustlistType
 import net.eidas2sandkasse.trustlist.TrustlistValidatorConfig
 import java.security.PublicKey
-import java.security.cert.CertPathValidatorException
 import java.security.cert.X509Certificate
 import kotlin.time.Clock
 
 class Etsi602Client @JvmOverloads constructor(
     config: TrustlistValidatorConfig,
     engine: HttpClientEngine = Java.create(),
-) : AutoCloseable {
+) : TrustlistClient {
     private val signingKey: PublicKey = config.listSigningCertificate().publicKey
     private val listType: TrustlistType = config.listType()
     private val uri: Uri = Uri.parse(config.uri().toString())
@@ -77,9 +71,11 @@ class Etsi602Client @JvmOverloads constructor(
         },
     )
 
-    fun validate(
+    fun validate(chain: List<X509Certificate>): Boolean = validate(chain, TrustlistService.ISSUANCE)
+
+    override fun validate(
         chain: List<X509Certificate>,
-        service: TrustlistService = TrustlistService.ISSUANCE,
+        service: TrustlistService,
     ): Boolean = runBlocking {
         val result = LoTELoadResult.collect(loader(uri))
         val loaded = result.list
@@ -119,23 +115,7 @@ class Etsi602Client @JvmOverloads constructor(
         val anchors = services
             .filter { it.information.typeIdentifier?.value == listType.serviceType(service) }
             .flatMap { defaultCreateTrustAnchors(it.information.digitalIdentity) }
-        val nonEmptyAnchors = NonEmptyList.nelOrNull(anchors) ?: return@runBlocking false
-        try {
-            chain.first().checkValidity()
-        } catch (_: java.security.cert.CertificateException) {
-            return@runBlocking false
-        }
-        if (ValidateCertificateChainUsingDirectTrustJvm(chain, nonEmptyAnchors).trusted) {
-            return@runBlocking true
-        }
-        val caAnchors = NonEmptyList.nelOrNull(anchors.filter { it.trustedCert.basicConstraints >= 0 })
-            ?: return@runBlocking false
-        val pkix = ValidateCertificateChainUsingPKIXJvm()(chain, caAnchors)
-        if (pkix is CertificationChainValidation.NotTrusted &&
-            (pkix.cause as? CertPathValidatorException)?.reason == CertPathValidatorException.BasicReason.UNDETERMINED_REVOCATION_STATUS) {
-            throw IllegalStateException("Certificate revocation status could not be determined", pkix.cause)
-        }
-        pkix.trusted
+        validateCertificateChain(chain, anchors)
     }
 
     override fun close() {
