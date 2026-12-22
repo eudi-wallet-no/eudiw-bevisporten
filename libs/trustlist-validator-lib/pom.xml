@@ -19,12 +19,6 @@
 
     <dependencies>
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot</artifactId>
-            <version>4.2.0</version>
-            <optional>true</optional>
-        </dependency>
-        <dependency>
             <groupId>eu.europa.ec.eudi</groupId>
             <artifactId>etsi-119602-consultation-jvm</artifactId>
             <version>${etsi.version}</version>

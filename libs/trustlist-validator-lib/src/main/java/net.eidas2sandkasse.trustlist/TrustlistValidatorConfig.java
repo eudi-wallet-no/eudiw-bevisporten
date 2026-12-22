@@ -1,7 +1,5 @@
 package net.eidas2sandkasse.trustlist;
 
-import org.springframework.boot.context.properties.bind.ConstructorBinding;
-
 import java.io.ByteArrayInputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -11,7 +9,7 @@ import java.security.cert.X509Certificate;
 import java.time.Duration;
 
 /**
- * Can be bound directly from application configuration.
+ * Has a single constructor so that frameworks such as Spring can bind it directly from configuration.
  *
  * @param listType the list profile the list must match
  * @param uri HTTPS location of the signed list
@@ -19,20 +17,17 @@ import java.time.Duration;
  * @param connectTimeout TCP connect timeout against trustlist endpoints, default 3 seconds
  * @param readTimeout total request timeout for trustlist endpoints, default 5 seconds
  * @param cacheEnabled cache HTTP responses according to their cache headers
- * @param format signed list format, defaults to JSON
  */
 public record TrustlistValidatorConfig(TrustlistType listType,
                                        URI uri,
                                        X509Certificate listSigningCertificate,
                                        Duration connectTimeout,
                                        Duration readTimeout,
-                                       boolean cacheEnabled,
-                                       TrustlistFormat format) {
+                                       boolean cacheEnabled) {
 
     private static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(3);
     private static final Duration DEFAULT_READ_TIMEOUT = Duration.ofSeconds(5);
 
-    @ConstructorBinding
     public TrustlistValidatorConfig {
         TrustlistException.requireNonNull(listType, "List type is required");
         TrustlistException.requireNonNull(listSigningCertificate, "List signing certificate is required");
@@ -41,15 +36,9 @@ public record TrustlistValidatorConfig(TrustlistType listType,
         }
         connectTimeout = connectTimeout == null ? DEFAULT_CONNECT_TIMEOUT : connectTimeout;
         readTimeout = readTimeout == null ? DEFAULT_READ_TIMEOUT : readTimeout;
-        format = format == null ? TrustlistFormat.JSON : format;
         if (connectTimeout.toMillis() < 1 || readTimeout.toMillis() < 1) {
             throw new TrustlistException("Timeouts must be at least one millisecond");
         }
-    }
-
-    public TrustlistValidatorConfig(TrustlistType listType, URI uri, X509Certificate listSigningCertificate,
-                                    Duration connectTimeout, Duration readTimeout, boolean cacheEnabled) {
-        this(listType, uri, listSigningCertificate, connectTimeout, readTimeout, cacheEnabled, TrustlistFormat.JSON);
     }
 
     /**

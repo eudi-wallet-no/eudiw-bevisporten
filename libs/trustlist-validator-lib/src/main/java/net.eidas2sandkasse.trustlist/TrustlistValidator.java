@@ -1,9 +1,6 @@
 package net.eidas2sandkasse.trustlist;
 
-import io.ktor.client.engine.HttpClientEngine;
 import net.eidas2sandkasse.trustlist.etsi.Etsi602Client;
-import net.eidas2sandkasse.trustlist.etsi.Etsi602XmlClient;
-import net.eidas2sandkasse.trustlist.etsi.TrustlistClient;
 
 import java.security.cert.X509Certificate;
 import java.util.List;
@@ -14,18 +11,10 @@ import java.util.Objects;
  */
 public class TrustlistValidator implements AutoCloseable {
 
-    private final TrustlistClient client;
+    private final Etsi602Client client;
 
     public TrustlistValidator(TrustlistValidatorConfig config) {
-        this(config, null);
-    }
-
-    TrustlistValidator(TrustlistValidatorConfig config, HttpClientEngine engine) {
-        TrustlistException.requireNonNull(config, "Configuration is required");
-        this.client = switch (config.format()) {
-            case JSON -> engine == null ? new Etsi602Client(config) : new Etsi602Client(config, engine);
-            case XML -> engine == null ? new Etsi602XmlClient(config) : new Etsi602XmlClient(config, engine);
-        };
+        this.client = new Etsi602Client(TrustlistException.requireNonNull(config, "Configuration is required"));
     }
 
     /**
