@@ -59,6 +59,28 @@ class Etsi612ClientTest {
     }
 
     @Test
+    @DisplayName("When a certificate is valid at the injected time but expired now, then trust is expected")
+    fun acceptsCertificateValidAtInjectedTime() {
+        val validationInstant = Instant.parse("2001-01-01T00:00:00Z")
+        val certificate = certificate(
+            keyPair(),
+            validationInstant.minusSeconds(3600),
+            validationInstant.plusSeconds(3600),
+        )
+        val xml = signedList(
+            nextUpdate = validationInstant.plusSeconds(3600),
+            statusStart = validationInstant.minusSeconds(3000),
+            issueDate = validationInstant.minusSeconds(3600),
+            listedCertificate = certificate,
+        )
+        val clock = Clock.fixed(validationInstant, ZoneOffset.UTC)
+
+        client(xml, clock = clock).use {
+            assertTrue(it.validate(listOf(certificate), TrustlistService.ISSUANCE))
+        }
+    }
+
+    @Test
     @DisplayName("When the repository 612 fixture has a plain XML signature, then parsing is expected")
     fun verifiesRepositoryFixture() {
         val xml = checkNotNull(javaClass.getResourceAsStream("/testdata/trustlist.xtsl")).use { it.readBytes() }
@@ -136,9 +158,13 @@ class Etsi612ClientTest {
         }
     }
 
-    private fun client(xml: String, trustedSigner: X509Certificate = signer): Etsi612Client {
+    private fun client(
+        xml: String,
+        trustedSigner: X509Certificate = signer,
+        clock: Clock = Clock.systemUTC(),
+    ): Etsi612Client {
         val config = Trustlist612Config(URI.create("https://example.test/list.xml"), trustedSigner, null, null)
-        return Etsi612Client(config, MockEngine { respond(xml) })
+        return Etsi612Client(config, MockEngine { respond(xml) }, clock)
     }
 
     private fun signedList(
@@ -146,12 +172,14 @@ class Etsi612ClientTest {
         status: String = "http://uri.etsi.org/TrstSvc/TrustedList/Svcstatus/recognisedatnationallevel",
         nextUpdate: Instant = Instant.now().plusSeconds(3600),
         statusStart: Instant = Instant.now().minusSeconds(3000),
+        issueDate: Instant = Instant.now().minusSeconds(3600),
         statusStartText: String = statusStart.toString(),
         includeSchemeOperator: Boolean = true,
         extraService: String = "",
         empty: Boolean = false,
+        listedCertificate: X509Certificate = listed,
     ): String {
-        val encoded = Base64.getEncoder().encodeToString(listed.encoded)
+        val encoded = Base64.getEncoder().encodeToString(listedCertificate.encoded)
         val xml = """
             <TrustServiceStatusList xmlns="http://uri.etsi.org/02231/v2#" Id="tsl" TSLTag="http://uri.etsi.org/19612/TSLTag">
               <SchemeInformation>
@@ -166,7 +194,7 @@ class Etsi612ClientTest {
                 <StatusDeterminationApproach>http://uri.etsi.org/TrstSvc/TrustedList/StatusDetn/EUappropriate</StatusDeterminationApproach>
                 <SchemeTypeCommunityRules><URI xml:lang="en">http://uri.etsi.org/TrstSvc/TrustedList/schemerules/EUcommon</URI></SchemeTypeCommunityRules>
                 <SchemeTerritory>NO</SchemeTerritory><HistoricalInformationPeriod>65534</HistoricalInformationPeriod>
-                <ListIssueDateTime>${Instant.now().minusSeconds(3600)}</ListIssueDateTime><NextUpdate><dateTime>$nextUpdate</dateTime></NextUpdate>
+                <ListIssueDateTime>$issueDate</ListIssueDateTime><NextUpdate><dateTime>$nextUpdate</dateTime></NextUpdate>
               </SchemeInformation>
               <TrustServiceProviderList><TrustServiceProvider>
                 <TSPInformation><TSPName><Name xml:lang="en">Example</Name></TSPName>
@@ -209,12 +237,15 @@ class Etsi612ClientTest {
 
     private fun keyPair(): KeyPair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
 
-    private fun certificate(key: KeyPair): X509Certificate {
+    private fun certificate(
+        key: KeyPair,
+        notBefore: Instant = Instant.now().minusSeconds(60),
+        notAfter: Instant = Instant.now().plusSeconds(7200),
+    ): X509Certificate {
         val name = X500Name("CN=test")
-        val now = Instant.now()
         return JcaX509CertificateConverter().getCertificate(
-            JcaX509v3CertificateBuilder(name, BigInteger.ONE, Date.from(now.minusSeconds(60)),
-                Date.from(now.plusSeconds(7200)), name, key.public)
+            JcaX509v3CertificateBuilder(name, BigInteger.ONE, Date.from(notBefore),
+                Date.from(notAfter), name, key.public)
                 .build(JcaContentSignerBuilder("SHA256withRSA").build(key.private)),
         )
     }

@@ -76,7 +76,7 @@ class Etsi612Client @JvmOverloads constructor(
             .flatMap { it.services.orEmpty() }
             .flatMap { it.certificates.orEmpty() }
             .map { TrustAnchor(it.certificate, null) }
-        validateCertificateChain(chain, anchors)
+        validateCertificateChain(chain, anchors, now)
     }
 
     override fun close() {
