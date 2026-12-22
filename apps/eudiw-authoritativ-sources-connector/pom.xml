@@ -21,7 +21,7 @@
         <properties-maven-plugin.version>1.2.1</properties-maven-plugin.version>
         <idporten-actuator-starter.version>3.1.2</idporten-actuator-starter.version>
         <idporten-access-log.version>4.0.9</idporten-access-log.version>
-        <opentelemetry-api.version>1.69.0</opentelemetry-api.version>
+        <opentelemetry-api.version>1.69.1</opentelemetry-api.version>
         <idporten-log-audit.version>4.0.6</idporten-log-audit.version>
         <springdoc.version>3.3.0</springdoc.version>
         <maskinporten.client.version>6.0.3</maskinporten.client.version>
