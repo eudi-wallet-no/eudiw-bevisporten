@@ -4,11 +4,13 @@ import java.security.cert.X509Certificate;
 import java.util.List;
 import java.util.Objects;
 
+import net.eidas2sandkasse.trustlist.etsi.Etsi612Client;
+
 public class TrustlistValidator612 {
 
     private final Etsi612Client client;
 
-    public TrustlistValidator612(TrustlistValidatorConfig config) {
+    public TrustlistValidator612(Trustlist612Config config) {
         this.client = new Etsi612Client(TrustlistException.requireNonNull(config, "Configuration is required"));
     }
 
@@ -33,10 +35,5 @@ public class TrustlistValidator612 {
         } catch (Exception e) {
             throw new TrustlistException("Could not validate certificate against trust list", e);
         }
-    }
-
-    @Override
-    public void close() {
-        client.close();
     }
 }

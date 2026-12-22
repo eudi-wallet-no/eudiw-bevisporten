@@ -6,7 +6,6 @@ public enum TrustlistType612 {
             "http://uri.etsi.org/TrstSvc/TrustedList/StatusDetn/EUappropriate",
             "ISSUANCE",
             "REVOCATION"
-
     );
 
     private final String tslType;

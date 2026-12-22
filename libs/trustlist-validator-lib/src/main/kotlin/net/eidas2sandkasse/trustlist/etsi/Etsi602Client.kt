@@ -26,7 +26,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.runBlocking
 import net.eidas2sandkasse.trustlist.TrustlistService
-import net.eidas2sandkasse.trustlist.TrustlistType
+import net.eidas2sandkasse.trustlist.TrustlistType602
 import net.eidas2sandkasse.trustlist.TrustlistValidatorConfig
 import java.security.PublicKey
 import java.security.cert.CertPathValidatorException
@@ -38,7 +38,7 @@ class Etsi602Client @JvmOverloads constructor(
     engine: HttpClientEngine = Java.create(),
 ) : AutoCloseable {
     private val signingKey: PublicKey = config.listSigningCertificate().publicKey
-    private val listType: TrustlistType = config.listType()
+    private val listType: TrustlistType602 = config.listType()
     private val uri: Uri = Uri.parse(config.uri().toString())
 
     private val httpClient = HttpClient(engine) {

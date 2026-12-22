@@ -10,7 +10,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.HttpHeaders
 import net.eidas2sandkasse.trustlist.TrustlistService
-import net.eidas2sandkasse.trustlist.TrustlistType
+import net.eidas2sandkasse.trustlist.TrustlistType602
 import net.eidas2sandkasse.trustlist.TrustlistValidatorConfig
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.asn1.x509.BasicConstraints
@@ -166,7 +166,7 @@ class Etsi602ClientTest {
     @Test
     @DisplayName("When a signed wallet providers list contains the certificate, then trust is expected")
     fun trustedWalletProviderCertificate() {
-        client(signed(listJson(listType = TrustlistType.WALLET_PROVIDERS)), TrustlistType.WALLET_PROVIDERS).use {
+        client(signed(listJson(listType = TrustlistType602.WALLET_PROVIDERS)), TrustlistType602.WALLET_PROVIDERS).use {
             assertTrue(it.validate(listOf(certificate)))
             assertFalse(it.validate(listOf(certificate(keyPair()))))
         }
@@ -175,10 +175,10 @@ class Etsi602ClientTest {
     @Test
     @DisplayName("When the list type differs from the expected type, then an error is expected")
     fun rejectsOtherListType() {
-        client(signed(listJson(listType = TrustlistType.WALLET_PROVIDERS))).use {
+        client(signed(listJson(listType = TrustlistType602.WALLET_PROVIDERS))).use {
             assertThrows(IllegalStateException::class.java) { it.validate(listOf(certificate)) }
         }
-        client(signed(listJson()), TrustlistType.WALLET_PROVIDERS).use {
+        client(signed(listJson()), TrustlistType602.WALLET_PROVIDERS).use {
             assertThrows(IllegalStateException::class.java) { it.validate(listOf(certificate)) }
         }
     }
@@ -186,8 +186,8 @@ class Etsi602ClientTest {
     @Test
     @DisplayName("When a wallet providers list contains a revocation service, then no issuance trust is expected")
     fun rejectsWalletRevocationServiceForIssuance() {
-        val list = listJson(listType = TrustlistType.WALLET_PROVIDERS, serviceType = TrustlistType.WALLET_PROVIDERS.revocationServiceType())
-        client(signed(list), TrustlistType.WALLET_PROVIDERS).use {
+        val list = listJson(listType = TrustlistType602.WALLET_PROVIDERS, serviceType = TrustlistType602.WALLET_PROVIDERS.revocationServiceType())
+        client(signed(list), TrustlistType602.WALLET_PROVIDERS).use {
             assertFalse(it.validate(listOf(certificate)))
         }
     }
@@ -195,12 +195,12 @@ class Etsi602ClientTest {
     @Test
     @DisplayName("When validating against revocation services, then only revocation service certificates are trusted")
     fun trustsRevocationServiceForRevocation() {
-        val revocationList = listJson(listType = TrustlistType.WALLET_PROVIDERS, serviceType = TrustlistType.WALLET_PROVIDERS.revocationServiceType())
-        client(signed(revocationList), TrustlistType.WALLET_PROVIDERS).use {
+        val revocationList = listJson(listType = TrustlistType602.WALLET_PROVIDERS, serviceType = TrustlistType602.WALLET_PROVIDERS.revocationServiceType())
+        client(signed(revocationList), TrustlistType602.WALLET_PROVIDERS).use {
             assertTrue(it.validate(listOf(certificate), TrustlistService.REVOCATION))
             assertFalse(it.validate(listOf(certificate), TrustlistService.ISSUANCE))
         }
-        client(signed(listJson(listType = TrustlistType.WALLET_PROVIDERS)), TrustlistType.WALLET_PROVIDERS).use {
+        client(signed(listJson(listType = TrustlistType602.WALLET_PROVIDERS)), TrustlistType602.WALLET_PROVIDERS).use {
             assertFalse(it.validate(listOf(certificate), TrustlistService.REVOCATION))
         }
     }
@@ -214,7 +214,7 @@ class Etsi602ClientTest {
         val walletProviderCertificate = readCertificate("/eidas2sandkasse-wallet-provider-cert.pem")
         val listSigningCertificate = readCertificate("/eidas2sandkasse-lote-signing-cert.pem")
 
-        Etsi602Client(config(listSigningCertificate, TrustlistType.WALLET_PROVIDERS), MockEngine { respond(lote) }).use { client ->
+        Etsi602Client(config(listSigningCertificate, TrustlistType602.WALLET_PROVIDERS), MockEngine { respond(lote) }).use { client ->
             assertTrue(client.validate(listOf(walletProviderCertificate)))
             assertTrue(client.validate(listOf(walletProviderCertificate), TrustlistService.REVOCATION))
         }
@@ -227,10 +227,10 @@ class Etsi602ClientTest {
 
     private fun config(
         listSigningCertificate: java.security.cert.X509Certificate,
-        listType: TrustlistType = TrustlistType.PID_PROVIDERS,
+        listType: TrustlistType602 = TrustlistType602.PID_PROVIDERS,
     ) = TrustlistValidatorConfig.of(listType, java.net.URI.create(URL), listSigningCertificate)
 
-    private fun client(body: String, listType: TrustlistType = TrustlistType.PID_PROVIDERS) = Etsi602Client(config(signingCertificate, listType), MockEngine { request ->
+    private fun client(body: String, listType: TrustlistType602 = TrustlistType602.PID_PROVIDERS) = Etsi602Client(config(signingCertificate, listType), MockEngine { request ->
         assertTrue(request.headers.getAll(HttpHeaders.Accept).orEmpty().any { it.contains("application/vnd.lote+json") })
         respond(body)
     })
@@ -244,7 +244,7 @@ class Etsi602ClientTest {
         nextUpdate: Instant = Instant.now().plusSeconds(3600),
         issueDate: Instant = Instant.now().minusSeconds(7200),
         serviceStatus: String = "",
-        listType: TrustlistType = TrustlistType.PID_PROVIDERS,
+        listType: TrustlistType602 = TrustlistType602.PID_PROVIDERS,
         serviceType: String = listType.issuanceServiceType(),
         listedCertificate: java.security.cert.X509Certificate = certificate,
     ): String {
