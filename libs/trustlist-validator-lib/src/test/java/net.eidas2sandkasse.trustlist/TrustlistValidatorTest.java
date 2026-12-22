@@ -2,6 +2,10 @@ package net.eidas2sandkasse.trustlist;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.BindException;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
@@ -17,6 +21,7 @@ import java.time.Instant;
 import java.util.Date;
 import java.security.cert.X509Certificate;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -67,6 +72,28 @@ class TrustlistValidatorTest {
             assertThrows(TrustlistException.class, () -> validator.validate((X509Certificate) null, TrustlistService.ISSUANCE));
             assertThrows(TrustlistException.class, () -> validator.validate(certificate, null));
         }
+    }
+
+    @Test
+    @DisplayName("When configuration is bound with or without a format, then XML or the JSON default is selected")
+    void bindsFormatAndPreservesLegacyConstructor() throws Exception {
+        X509Certificate certificate = selfSignedCertificate();
+        var oldConfig = new TrustlistValidatorConfig(TrustlistType.PID_PROVIDERS, LIST_URI, certificate, null, null, true);
+        assertEquals(TrustlistFormat.JSON, oldConfig.format());
+        var properties = new java.util.HashMap<String, Object>(Map.of(
+                "list-type", "PID_PROVIDERS",
+                "uri", LIST_URI.toString(),
+                "list-signing-certificate", certificate));
+        assertEquals(TrustlistFormat.JSON, bind(properties).format());
+        properties.put("format", "XML");
+        assertEquals(TrustlistFormat.XML, bind(properties).format());
+        properties.put("format", "unsupported");
+        assertThrows(BindException.class, () -> bind(properties));
+    }
+
+    private static TrustlistValidatorConfig bind(Map<String, Object> properties) {
+        Binder binder = new Binder(new MapConfigurationPropertySource(properties));
+        return binder.bind("", Bindable.of(TrustlistValidatorConfig.class)).get();
     }
 
     private static X509Certificate selfSignedCertificate() throws Exception {

@@ -1,16 +1,18 @@
 package net.eidas2sandkasse.trustlist.etsi
 
+import eu.europa.ec.eudi.etsi119602.consultation.defaultCreateTrustAnchors
+import eu.europa.ec.eudi.etsi119602.datamodel.PKIObject
+import eu.europa.ec.eudi.etsi119602.datamodel.ServiceDigitalIdentity
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.java.Java
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.cache.HttpCache
 import kotlinx.coroutines.runBlocking
 import net.eidas2sandkasse.trustlist.TrustlistService
 import net.eidas2sandkasse.trustlist.TrustlistValidatorConfig
 import org.w3c.dom.Element
 import org.w3c.dom.Node
-import java.io.ByteArrayInputStream
-import java.security.cert.CertificateFactory
 import java.security.cert.TrustAnchor
 import java.security.cert.X509Certificate
 import java.time.Instant
@@ -34,6 +36,7 @@ class Etsi602XmlClient @JvmOverloads constructor(
             connectTimeoutMillis = config.connectTimeout().toMillis()
             requestTimeoutMillis = config.readTimeout().toMillis()
         }
+        if (config.cacheEnabled()) install(HttpCache)
     }
 
     override fun validate(chain: List<X509Certificate>, service: TrustlistService): Boolean = runBlocking {
@@ -49,6 +52,9 @@ class Etsi602XmlClient @JvmOverloads constructor(
         }
         rejectCriticalExtensions(root, LOTE)
         val information = root.singleChild(LOTE, "ListAndSchemeInformation")
+        check(information.singleChild(LOTE, "LoTEVersionIdentifier").textOnly() == "1") {
+            "Unsupported trust list version"
+        }
         check(information.singleChild(LOTE, "LoTEType").textOnly() == config.listType().loteType()) {
             "Trust list has an unexpected type"
         }
@@ -80,16 +86,21 @@ class Etsi602XmlClient @JvmOverloads constructor(
             val serviceType = informationElement.singleChild(LOTE, "ServiceTypeIdentifier").textOnly()
             check(serviceType == config.listType().issuanceServiceType() ||
                 serviceType == config.listType().revocationServiceType()) { "Unsupported trust list service type" }
-            if (serviceType == config.listType().serviceType(service)) {
-                val identity = informationElement.singleChild(LOTE, "ServiceDigitalIdentity")
-                for (digitalId in identity.children(LOTE, "DigitalId")) {
-                    for (certificate in digitalId.children(LOTE, "X509Certificate")) {
-                        val encoded = certificate.textOnly().filterNot(Char::isWhitespace)
-                        val parsed = CertificateFactory.getInstance("X.509")
-                            .generateCertificate(ByteArrayInputStream(Base64.getDecoder().decode(encoded))) as X509Certificate
-                        anchors.add(TrustAnchor(parsed, null))
-                    }
+            val identity = informationElement.singleChild(LOTE, "ServiceDigitalIdentity")
+            val certificates = identity.children(LOTE, "DigitalId").flatMap { digitalId ->
+                val children = digitalId.elementChildren()
+                val certificateElements = digitalId.children(LOTE, "X509Certificate")
+                val placeholders = children.filterNot { it in certificateElements }
+                check(certificateElements.size == 1 &&
+                    (placeholders.isEmpty() || root.namespaceURI == null &&
+                    placeholders.all { it.namespaceURI == LOTE &&
+                        it.localName in setOf("X509SubjectName", "X509SKI") && it.textOnly().isEmpty() })) {
+                    "Unsupported trust list digital identity"
                 }
+                certificateElements.map { PKIObject(Base64.getDecoder().decode(it.textOnly().filterNot(Char::isWhitespace))) }
+            }
+            if (serviceType == config.listType().serviceType(service) && certificates.isNotEmpty()) {
+                anchors.addAll(defaultCreateTrustAnchors(ServiceDigitalIdentity(x509Certificates = certificates)))
             }
         }
         validateCertificateChain(chain, anchors)

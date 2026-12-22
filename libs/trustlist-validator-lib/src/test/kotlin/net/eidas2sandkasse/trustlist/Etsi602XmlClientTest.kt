@@ -1,22 +1,23 @@
-package net.eidas2sandkasse.trustlist.etsi
+package net.eidas2sandkasse.trustlist
 
+import net.eidas2sandkasse.trustlist.etsi.Etsi602XmlClient
+import net.eidas2sandkasse.trustlist.etsi.verifyXml
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
-import net.eidas2sandkasse.trustlist.TrustlistService
-import net.eidas2sandkasse.trustlist.TrustlistType
-import net.eidas2sandkasse.trustlist.TrustlistValidatorConfig
+import io.ktor.http.HttpHeaders
+import io.ktor.http.headersOf
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.xml.sax.InputSource
 import java.io.ByteArrayOutputStream
-import java.io.ByteArrayInputStream
 import java.io.StringReader
 import java.math.BigInteger
 import java.net.URI
@@ -34,7 +35,6 @@ import javax.xml.crypto.dsig.DigestMethod
 import javax.xml.crypto.dsig.SignatureMethod
 import javax.xml.crypto.dsig.Transform
 import javax.xml.crypto.dsig.XMLSignatureFactory
-import javax.xml.crypto.dsig.XMLSignature
 import javax.xml.crypto.dsig.dom.DOMSignContext
 import javax.xml.crypto.dsig.spec.C14NMethodParameterSpec
 import javax.xml.crypto.dsig.spec.TransformParameterSpec
@@ -66,6 +66,119 @@ class Etsi602XmlClientTest {
         client(signedList(standard = true)).use {
             assertTrue(it.validate(listOf(listed), TrustlistService.ISSUANCE))
         }
+    }
+
+    @Test
+    @DisplayName("When either provider profile lists issuance or revocation, then only the selected service is trusted")
+    fun verifiesBothProfilesAndServices() {
+        for (profile in TrustlistType.entries) {
+            for (service in TrustlistService.entries) {
+                val config = config(profile)
+                val xml = signedList(standard = true, profile = profile, service = service)
+                Etsi602XmlClient(config, MockEngine { respond(xml) }).use {
+                    assertTrue(it.validate(listOf(listed), service))
+                    val otherService = if (service == TrustlistService.ISSUANCE) TrustlistService.REVOCATION else TrustlistService.ISSUANCE
+                    assertFalse(it.validate(listOf(listed), otherService))
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("When a standard list contains multiple digital identities and optional scheme details, then both certificates are trusted")
+    fun verifiesMultipleIdentities() {
+        val secondId = "<DigitalId><X509Certificate>${Base64.getEncoder().encodeToString(other.encoded)}</X509Certificate></DigitalId>"
+        val xml = signedList(standard = true, profile = TrustlistType.WALLET_PROVIDERS,
+            extraIdentity = secondId, optionalScheme = "<SchemeTerritory>NO</SchemeTerritory>")
+        Etsi602XmlClient(config(TrustlistType.WALLET_PROVIDERS), MockEngine { respond(xml) }).use {
+            assertTrue(it.validate(listOf(listed), TrustlistService.ISSUANCE))
+            assertTrue(it.validate(listOf(other), TrustlistService.ISSUANCE))
+        }
+    }
+
+    @Test
+    @DisplayName("When a digital identity cannot provide a certificate, then an error is expected")
+    fun rejectsUnsupportedDigitalIdentity() {
+        val extra = "<DigitalId><X509SubjectName>CN=example</X509SubjectName></DigitalId>"
+        client(signedList(standard = true, extraIdentity = extra)).use {
+            assertThrows(IllegalStateException::class.java) { it.validate(listOf(listed), TrustlistService.ISSUANCE) }
+        }
+    }
+
+    @Test
+    @DisplayName("When XML is configured on the public validator, then it validates the signed list")
+    fun validatesThroughPublicApi() {
+        val xml = signedList(standard = true)
+        val xmlConfig = TrustlistValidatorConfig(TrustlistType.PID_PROVIDERS, URI.create("https://example.test/list"),
+            signer, null, null, false, TrustlistFormat.XML)
+        TrustlistValidator(xmlConfig, MockEngine { respond(xml) }).use {
+            assertTrue(it.validate(listed, TrustlistService.ISSUANCE))
+            assertFalse(it.validate(other, TrustlistService.ISSUANCE))
+        }
+        TrustlistValidator(xmlConfig, MockEngine { respond(xml.replace("PID/Issuance", "PID/Revocation")) }).use {
+            assertThrows(TrustlistException::class.java) { it.validate(listed, TrustlistService.ISSUANCE) }
+        }
+        TrustlistValidator(config(), MockEngine { respond(xml) }).use {
+            assertThrows(TrustlistException::class.java) { it.validate(listed, TrustlistService.ISSUANCE) }
+        }
+    }
+
+    @Test
+    @DisplayName("When the format is omitted, then the public validator continues to validate JSON")
+    fun validatesJsonThroughPublicApi() {
+        fun readCertificate(path: String) = checkNotNull(javaClass.getResourceAsStream(path)).use {
+            CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate
+        }
+        val list = checkNotNull(javaClass.getResourceAsStream("/eidas2sandkasse-pid-lote.jwt"))
+            .bufferedReader().use { it.readText().trim() }
+        val listSigner = readCertificate("/eidas2sandkasse-lote-signing-cert.pem")
+        val listedCertificate = readCertificate("/eidas2sandkasse-pid-cert.pem")
+        val config = TrustlistValidatorConfig.of(TrustlistType.PID_PROVIDERS, URI.create("https://example.test/list"), listSigner)
+        TrustlistValidator(config, MockEngine { respond(list) }).use {
+            assertTrue(it.validate(listedCertificate, TrustlistService.ISSUANCE))
+        }
+    }
+
+    @Test
+    @DisplayName("When the response is cacheable, then cached XML is rechecked for expiration")
+    fun rechecksCachedList() {
+        val now = Instant.now()
+        var current = now
+        val clock = object : Clock() {
+            override fun getZone() = ZoneOffset.UTC
+            override fun withZone(zone: java.time.ZoneId): Clock = this
+            override fun instant() = current
+        }
+        var requests = 0
+        val xml = signedList(standard = true, nextUpdate = now.plusSeconds(60))
+        val engine = MockEngine {
+            requests++
+            respond(xml, headers = headersOf(HttpHeaders.CacheControl, "public, max-age=3600"))
+        }
+        Etsi602XmlClient(config(), engine, clock).use {
+            assertTrue(it.validate(listOf(listed), TrustlistService.ISSUANCE))
+            current = now.plusSeconds(61)
+            assertThrows(IllegalStateException::class.java) { it.validate(listOf(listed), TrustlistService.ISSUANCE) }
+            assertEquals(1, requests)
+        }
+    }
+
+    @Test
+    @DisplayName("When caching is disabled, then each validation downloads the list")
+    fun disablesCache() {
+        var requests = 0
+        val xml = signedList(standard = true)
+        val noCache = TrustlistValidatorConfig(TrustlistType.PID_PROVIDERS, URI.create("https://example.test/list"),
+            signer, null, null, false)
+        val engine = MockEngine {
+            requests++
+            respond(xml, headers = headersOf(HttpHeaders.CacheControl, "public, max-age=3600"))
+        }
+        Etsi602XmlClient(noCache, engine).use {
+            assertTrue(it.validate(listOf(listed), TrustlistService.ISSUANCE))
+            assertTrue(it.validate(listOf(listed), TrustlistService.ISSUANCE))
+        }
+        assertEquals(2, requests)
     }
 
     @Test
@@ -101,6 +214,29 @@ class Etsi602XmlClientTest {
         client(signedList(extraService = "<UnrecognisedServiceConstraint/>")).use {
             assertThrows(IllegalStateException::class.java) { it.validate(listOf(listed), TrustlistService.ISSUANCE) }
         }
+        client(signedList(standard = true, issueDate = Instant.now().plusSeconds(120))).use {
+            assertThrows(IllegalStateException::class.java) { it.validate(listOf(listed), TrustlistService.ISSUANCE) }
+        }
+    }
+
+    @Test
+    @DisplayName("When a valid standard list has unsupported statuses, history or pointers, then each is rejected")
+    fun rejectsUnsupportedStandardFeatures() {
+        val pointer = "<PointersToOtherLoTE><OtherLoTEPointer><LoTELocation>https://example.test/other</LoTELocation></OtherLoTEPointer></PointersToOtherLoTE>"
+        val cases = listOf(
+            signedList(standard = true, optionalScheme = pointer) to "Trust list pointers are not supported",
+            signedList(standard = true, status = "<ServiceStatus>https://example.test/active</ServiceStatus>") to
+                "Trust lists with explicit service statuses are not supported",
+            signedList(standard = true, history = "<ServiceHistory/>") to "Trust list service history is not supported",
+        )
+        for ((xml, message) in cases) {
+            client(xml).use {
+                val error = assertThrows(IllegalStateException::class.java) {
+                    it.validate(listOf(listed), TrustlistService.ISSUANCE)
+                }
+                assertEquals(message, error.message)
+            }
+        }
     }
 
     @Test
@@ -131,12 +267,9 @@ class Etsi602XmlClientTest {
     @DisplayName("When the Webuild fixture has an XAdES signature, then its root signature is verified")
     fun verifiesWebuildSignature() {
         val xml = checkNotNull(javaClass.getResourceAsStream("/testdata/trustlistWebuildPid.xml")).use { it.readBytes() }
-        val document = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
-            .newDocumentBuilder().parse(ByteArrayInputStream(xml))
-        val signature = document.getElementsByTagNameNS(XMLSignature.XMLNS, "Signature").item(0) as org.w3c.dom.Element
-        val encoded = signature.getElementsByTagNameNS(XMLSignature.XMLNS, "X509Certificate").item(0).textContent
-        val certificate = CertificateFactory.getInstance("X.509")
-            .generateCertificate(ByteArrayInputStream(Base64.getMimeDecoder().decode(encoded))) as X509Certificate
+        val certificate = checkNotNull(javaClass.getResourceAsStream("/testdata/webuild-signing-cert.pem")).use {
+            CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate
+        }
         verifyXml(xml, certificate, setOf("TrustedEntitiesList" to null))
         val config = TrustlistValidatorConfig.of(TrustlistType.PID_PROVIDERS, URI.create("https://example.test/list.xml"), certificate)
         val clock = Clock.fixed(Instant.parse("2026-10-01T00:00:00Z"), ZoneOffset.UTC)
@@ -145,19 +278,26 @@ class Etsi602XmlClientTest {
         }
     }
 
-    private fun client(xml: String): Etsi602XmlClient {
-        val config = TrustlistValidatorConfig.of(TrustlistType.PID_PROVIDERS, URI.create("https://example.test/list.xml"), signer)
-        return Etsi602XmlClient(config, MockEngine { respond(xml) })
-    }
+    private fun config(type: TrustlistType = TrustlistType.PID_PROVIDERS) =
+        TrustlistValidatorConfig.of(type, URI.create("https://example.test/list.xml"), signer)
+
+    private fun client(xml: String) = Etsi602XmlClient(config(), MockEngine { respond(xml) })
 
     private fun signedList(
         key: KeyPair = signingKey,
         nextUpdate: Instant = Instant.now().plusSeconds(3600),
         extraService: String = "",
         extraScheme: String = "",
-        listType: String = TrustlistType.PID_PROVIDERS.loteType(),
+        profile: TrustlistType = TrustlistType.PID_PROVIDERS,
+        service: TrustlistService = TrustlistService.ISSUANCE,
+        listType: String = profile.loteType(),
         rootAttributes: String = "",
         standard: Boolean = false,
+        issueDate: Instant = Instant.now().minusSeconds(3600),
+        extraIdentity: String = "",
+        optionalScheme: String = "",
+        status: String = "",
+        history: String = "",
     ): String {
         val encoded = Base64.getEncoder().encodeToString(listed.encoded)
         val name = """<Name xml:lang="en">Example</Name>"""
@@ -182,17 +322,19 @@ class Etsi602XmlClientTest {
                 <LoTEVersionIdentifier>1</LoTEVersionIdentifier><LoTESequenceNumber>1</LoTESequenceNumber>
                 <LoTEType>$listType</LoTEType>
                 $schemeDetails
-                <StatusDeterminationApproach>${TrustlistType.PID_PROVIDERS.statusDeterminationApproach()}</StatusDeterminationApproach>
-                <ListIssueDateTime>${Instant.now().minusSeconds(3600)}</ListIssueDateTime>
+                <StatusDeterminationApproach>${profile.statusDeterminationApproach()}</StatusDeterminationApproach>
+                $optionalScheme
+                <ListIssueDateTime>$issueDate</ListIssueDateTime>
                 <NextUpdate><dateTime>$nextUpdate</dateTime></NextUpdate>
                 $extraScheme
               </ListAndSchemeInformation>
               <TrustedEntitiesList xmlns="http://uri.etsi.org/019602/v1#"><TrustedEntity>$entityDetails<TrustedEntityServices><TrustedEntityService><ServiceInformation>
-                <ServiceTypeIdentifier>${TrustlistType.PID_PROVIDERS.issuanceServiceType()}</ServiceTypeIdentifier>
+                <ServiceTypeIdentifier>${profile.serviceType(service)}</ServiceTypeIdentifier>
                 <ServiceName>$name</ServiceName>
                 $extraService
-                <ServiceDigitalIdentity><DigitalId><X509Certificate>$encoded</X509Certificate></DigitalId></ServiceDigitalIdentity>
-              </ServiceInformation></TrustedEntityService></TrustedEntityServices></TrustedEntity></TrustedEntitiesList>
+                <ServiceDigitalIdentity><DigitalId><X509Certificate>$encoded</X509Certificate></DigitalId>$extraIdentity</ServiceDigitalIdentity>
+                $status
+              </ServiceInformation>$history</TrustedEntityService></TrustedEntityServices></TrustedEntity></TrustedEntitiesList>
             </$rootName>
         """.trimIndent()
         val builder = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder()
