@@ -19,7 +19,7 @@
         <idporten-access-log.version>4.0.9</idporten-access-log.version>
         <idporten-audit-version>4.0.6</idporten-audit-version>
         <idporten-validators.version>1.6.6</idporten-validators.version>
-        <opentelemetry-api.version>1.69.0</opentelemetry-api.version>
+        <opentelemetry-api.version>1.69.1</opentelemetry-api.version>
         <surefire.plugin.version>3.5.3</surefire.plugin.version>
         <oauth2-oidc-sdk.version>11.39.1</oauth2-oidc-sdk.version>
         <bcpkix-jdk18on.version>1.87</bcpkix-jdk18on.version>
@@ -29,7 +29,7 @@
         <!-- Overrides Spring Boot managed version; walt.id 1.2.x (via token-status-list-validator-lib) is built against their kotlinx-serialization fork (CWT needs CborObjectAsArray) -->
         <kotlin-serialization.version>1.11.1-waltid-20260811</kotlin-serialization.version>
         <!-- compat variant: waltid-crypto 1.2.x still uses kotlinx.datetime.Instant -->
-        <kotlinx-datetime-jvm.version>0.8.0-0.6.x-compat</kotlinx-datetime-jvm.version>
+        <kotlinx-datetime-jvm.version>0.9.0-0.6.x-compat</kotlinx-datetime-jvm.version>
         <lombok.version>1.18.48</lombok.version>
     </properties>
     <dependencies>
