@@ -11,7 +11,7 @@
         <maven.compiler.release>25</maven.compiler.release>
         <kotlin.version>2.5.0</kotlin.version>
         <etsi.version>0.5.1-alpha.1</etsi.version>
-        <ktor.version>3.6.2</ktor.version>
+        <ktor.version>3.6.3</ktor.version>
         <bouncycastle.bcprov.version>1.87</bouncycastle.bcprov.version>
         <bouncycastle.bcpkix.version>1.87</bouncycastle.bcpkix.version>
     </properties>
