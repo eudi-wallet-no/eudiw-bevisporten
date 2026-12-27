@@ -25,7 +25,7 @@
         <idporten-access-log.version>4.0.9</idporten-access-log.version>
         <opentelemetry-api.version>1.69.1</opentelemetry-api.version>
         <jakarta.xml.bind-api.version>4.0.2</jakarta.xml.bind-api.version>
-        <springdoc.version>3.3.0</springdoc.version>
+        <springdoc.version>3.3.1</springdoc.version>
         <bcpkix-jdk18on.version>1.87</bcpkix-jdk18on.version>
         <bcprov-jdk18on.version>1.87</bcprov-jdk18on.version>
         <nimbus-jose-jwt.version>10.11.1</nimbus-jose-jwt.version>
@@ -37,7 +37,7 @@
         <!-- Overrides Spring Boot managed version; walt.id 1.2.x and token-status-list-validator-lib need kotlinx-coroutines 1.11 -->
         <kotlin-coroutines.version>1.11.0</kotlin-coroutines.version>
         <!-- compat variant: waltid-crypto 1.2.x still uses kotlinx.datetime.Instant -->
-        <kotlinx-datetime-jvm.version>0.9.0-0.6.x-compat</kotlinx-datetime-jvm.version>
+        <kotlinx-datetime-jvm.version>0.9.1-0.6.x-compat</kotlinx-datetime-jvm.version>
         <kotlinx-serialization-json-jvm.version>${kotlin-serialization.version}</kotlinx-serialization-json-jvm.version>
         <idporten-log-audit.version>4.0.6</idporten-log-audit.version>
         <idporten-lib-keystore-spring-boot-4.version>3.1.0</idporten-lib-keystore-spring-boot-4.version>
