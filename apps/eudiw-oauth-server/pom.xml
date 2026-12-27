@@ -29,7 +29,7 @@
         <!-- Overrides Spring Boot managed version; walt.id 1.2.x (via token-status-list-validator-lib) is built against their kotlinx-serialization fork (CWT needs CborObjectAsArray) -->
         <kotlin-serialization.version>1.11.1-waltid-20260811</kotlin-serialization.version>
         <!-- compat variant: waltid-crypto 1.2.x still uses kotlinx.datetime.Instant -->
-        <kotlinx-datetime-jvm.version>0.9.0-0.6.x-compat</kotlinx-datetime-jvm.version>
+        <kotlinx-datetime-jvm.version>0.9.1-0.6.x-compat</kotlinx-datetime-jvm.version>
         <lombok.version>1.18.48</lombok.version>
     </properties>
     <dependencies>
