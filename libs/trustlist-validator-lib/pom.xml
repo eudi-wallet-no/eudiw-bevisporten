@@ -14,6 +14,7 @@
         <ktor.version>3.6.3</ktor.version>
         <bouncycastle.bcprov.version>1.87</bouncycastle.bcprov.version>
         <bouncycastle.bcpkix.version>1.87</bouncycastle.bcpkix.version>
+        <dss.version>6.5</dss.version>
     </properties>
 
     <dependencies>
