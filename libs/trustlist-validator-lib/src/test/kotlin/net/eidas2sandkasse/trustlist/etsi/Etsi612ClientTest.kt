@@ -3,12 +3,12 @@ package net.eidas2sandkasse.trustlist.etsi
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import net.eidas2sandkasse.trustlist.Trustlist612Config
-import net.eidas2sandkasse.trustlist.TrustlistService
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
@@ -53,8 +53,8 @@ class Etsi612ClientTest {
     @DisplayName("When a verified EAA service contains the certificate, then trust is expected")
     fun verifiesListedEaaCertificate() {
         client(signedList()).use {
-            assertTrue(it.validate(listOf(listed), TrustlistService.ISSUANCE))
-            assertFalse(it.validate(listOf(other), TrustlistService.ISSUANCE))
+            assertTrue(it.validate(listOf(listed)))
+            assertFalse(it.validate(listOf(other)))
         }
     }
 
@@ -76,7 +76,7 @@ class Etsi612ClientTest {
         val clock = Clock.fixed(validationInstant, ZoneOffset.UTC)
 
         client(xml, clock = clock).use {
-            assertTrue(it.validate(listOf(certificate), TrustlistService.ISSUANCE))
+            assertTrue(it.validate(listOf(certificate)))
         }
     }
 
@@ -93,7 +93,7 @@ class Etsi612ClientTest {
         val config = Trustlist612Config(URI.create("https://example.test/list.xml"), certificate, null, null)
         val clock = Clock.fixed(Instant.parse("2026-07-01T00:00:00Z"), ZoneOffset.UTC)
         Etsi612Client(config, MockEngine { respond(xml) }, clock).use {
-            assertFalse(it.validate(listOf(other), TrustlistService.ISSUANCE))
+            assertFalse(it.validate(listOf(other)))
         }
     }
 
@@ -101,7 +101,7 @@ class Etsi612ClientTest {
     @DisplayName("When a valid list has no providers, then no trust is expected")
     fun rejectsUnlistedCertificateInEmptyList() {
         client(signedList(empty = true)).use {
-            assertFalse(it.validate(listOf(listed), TrustlistService.ISSUANCE))
+            assertFalse(it.validate(listOf(listed)))
         }
     }
 
@@ -109,13 +109,13 @@ class Etsi612ClientTest {
     @DisplayName("When an EAA service is inactive or is a different type, then no trust is expected")
     fun rejectsOtherServices() {
         client(signedList(status = "http://uri.etsi.org/TrstSvc/TrustedList/Svcstatus/withdrawn")).use {
-            assertFalse(it.validate(listOf(listed), TrustlistService.ISSUANCE))
+            assertFalse(it.validate(listOf(listed)))
         }
         client(signedList(type = "http://uri.etsi.org/TrstSvc/Svctype/PID")).use {
-            assertFalse(it.validate(listOf(listed), TrustlistService.ISSUANCE))
+            assertFalse(it.validate(listOf(listed)))
         }
         client(signedList(statusStart = Instant.now().plusSeconds(3600))).use {
-            assertFalse(it.validate(listOf(listed), TrustlistService.ISSUANCE))
+            assertFalse(it.validate(listOf(listed)))
         }
     }
 
@@ -123,7 +123,25 @@ class Etsi612ClientTest {
     @DisplayName("When a signed list is missing required schema elements, then an error is expected")
     fun rejectsInvalidStructure() {
         client(signedList(includeSchemeOperator = false)).use {
-            assertThrows(Exception::class.java) { it.validate(listOf(listed), TrustlistService.ISSUANCE) }
+            assertThrows(Exception::class.java) { it.validate(listOf(listed)) }
+        }
+    }
+
+    @Test
+    @DisplayName("When a signed list has a different TSL type, then an error is expected")
+    fun rejectsDifferentTslType() {
+        client(signedList(tslType = "http://uri.etsi.org/TrstSvc/TrustedList/TSLType/EUlistofthelists")).use {
+            val error = assertThrows(IllegalStateException::class.java) { it.validate(listOf(listed)) }
+            assertEquals("Unsupported EAA list TSL type", error.message)
+        }
+    }
+
+    @Test
+    @DisplayName("When a signed list has a different status determination approach, then an error is expected")
+    fun rejectsDifferentStatusDeterminationApproach() {
+        client(signedList(statusDeterminationApproach = "http://example.test/other-status")).use {
+            val error = assertThrows(IllegalStateException::class.java) { it.validate(listOf(listed)) }
+            assertEquals("Unsupported EAA list status determination approach", error.message)
         }
     }
 
@@ -132,7 +150,7 @@ class Etsi612ClientTest {
     fun rejectsCriticalExtensions() {
         val extension = """<ServiceInformationExtensions><Extension Critical="true"/></ServiceInformationExtensions>"""
         client(signedList(extraService = extension)).use {
-            assertThrows(IllegalStateException::class.java) { it.validate(listOf(listed), TrustlistService.ISSUANCE) }
+            assertThrows(IllegalStateException::class.java) { it.validate(listOf(listed)) }
         }
     }
 
@@ -140,7 +158,7 @@ class Etsi612ClientTest {
     @DisplayName("When a service status time has no time zone, then an error is expected")
     fun rejectsStatusWithoutTimezone() {
         client(signedList(statusStartText = "2026-01-01T00:00:00")).use {
-            assertThrows(IllegalStateException::class.java) { it.validate(listOf(listed), TrustlistService.ISSUANCE) }
+            assertThrows(IllegalStateException::class.java) { it.validate(listOf(listed)) }
         }
     }
 
@@ -148,13 +166,13 @@ class Etsi612ClientTest {
     @DisplayName("When the list signature or validity is incorrect, then an error is expected")
     fun rejectsInvalidList() {
         client(signedList().replace("Svctype/EAA", "Svctype/PID")).use {
-            assertThrows(IllegalStateException::class.java) { it.validate(listOf(listed), TrustlistService.ISSUANCE) }
+            assertThrows(IllegalStateException::class.java) { it.validate(listOf(listed)) }
         }
         client(signedList(nextUpdate = Instant.now().minusSeconds(1))).use {
-            assertThrows(IllegalStateException::class.java) { it.validate(listOf(listed), TrustlistService.ISSUANCE) }
+            assertThrows(IllegalStateException::class.java) { it.validate(listOf(listed)) }
         }
         client(signedList(), certificate(keyPair())).use {
-            assertThrows(IllegalStateException::class.java) { it.validate(listOf(listed), TrustlistService.ISSUANCE) }
+            assertThrows(IllegalStateException::class.java) { it.validate(listOf(listed)) }
         }
     }
 
@@ -170,6 +188,8 @@ class Etsi612ClientTest {
     private fun signedList(
         type: String = "http://uri.etsi.org/TrstSvc/Svctype/EAA",
         status: String = "http://uri.etsi.org/TrstSvc/TrustedList/Svcstatus/recognisedatnationallevel",
+        tslType: String = "http://uri.etsi.org/TrstSvc/TrustedList/TSLType/EUgeneric",
+        statusDeterminationApproach: String = "http://uri.etsi.org/TrstSvc/TrustedList/StatusDetn/EUappropriate",
         nextUpdate: Instant = Instant.now().plusSeconds(3600),
         statusStart: Instant = Instant.now().minusSeconds(3000),
         issueDate: Instant = Instant.now().minusSeconds(3600),
@@ -184,14 +204,14 @@ class Etsi612ClientTest {
             <TrustServiceStatusList xmlns="http://uri.etsi.org/02231/v2#" Id="tsl" TSLTag="http://uri.etsi.org/19612/TSLTag">
               <SchemeInformation>
                 <TSLVersionIdentifier>6</TSLVersionIdentifier><TSLSequenceNumber>1</TSLSequenceNumber>
-                <TSLType>http://uri.etsi.org/TrstSvc/TrustedList/TSLType/EUgeneric</TSLType>
+                <TSLType>$tslType</TSLType>
                 ${if (includeSchemeOperator) "<SchemeOperatorName><Name xml:lang=\"en\">Example</Name></SchemeOperatorName>" else ""}
                 <SchemeOperatorAddress><PostalAddresses><PostalAddress xml:lang="en"><StreetAddress>Street</StreetAddress>
                   <Locality>Oslo</Locality><CountryName>NO</CountryName></PostalAddress></PostalAddresses>
                   <ElectronicAddress><URI xml:lang="en">https://example.test</URI></ElectronicAddress></SchemeOperatorAddress>
                 <SchemeName><Name xml:lang="en">Example</Name></SchemeName>
                 <SchemeInformationURI><URI xml:lang="en">https://example.test</URI></SchemeInformationURI>
-                <StatusDeterminationApproach>http://uri.etsi.org/TrstSvc/TrustedList/StatusDetn/EUappropriate</StatusDeterminationApproach>
+                <StatusDeterminationApproach>$statusDeterminationApproach</StatusDeterminationApproach>
                 <SchemeTypeCommunityRules><URI xml:lang="en">http://uri.etsi.org/TrstSvc/TrustedList/schemerules/EUcommon</URI></SchemeTypeCommunityRules>
                 <SchemeTerritory>NO</SchemeTerritory><HistoricalInformationPeriod>65534</HistoricalInformationPeriod>
                 <ListIssueDateTime>$issueDate</ListIssueDateTime><NextUpdate><dateTime>$nextUpdate</dateTime></NextUpdate>

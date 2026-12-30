@@ -1,8 +1,11 @@
 # trustlist-validator-lib
 
-Validates certificate chains against signed ETSI TS 119 602 PID or wallet providers lists in
-JSON/JWS format, and standalone ETSI TS 119 612 Trusted Lists in XML format. ETSI TS 119 602 JSON
-validation uses the EUDI ETSI 119 6x2 library, currently version `0.5.0-alpha.1`.
+Validates certificates against signed ETSI TS 119 602 PID or wallet providers lists in JSON/JWS
+format, and standalone ETSI TS 119 612 Trusted Lists in XML format. Both use the EUDI ETSI 119 6x2
+library for certificate validation.
+
+The 602 and 612 validators have separate APIs: 602 validation selects a service, while 612
+validation supports EAA issuance only and does not take a service parameter.
 
 ## ETSI TS 119 602 JSON
 
@@ -15,8 +18,8 @@ establish trust in the signer.
 X509Certificate listSigningCertificate = /* load the trusted certificate from configuration */;
 URI listUri = URI.create("https://tillitsliste.eidas2sandkasse.dev/no_eidas2sandkasse_dev_wallet.jws");
 
-try (TrustlistValidator validator = new TrustlistValidator(
-        TrustlistValidatorConfig.of(TrustlistType.WALLET_PROVIDERS, listUri, listSigningCertificate))) {
+try (TrustlistValidator602 validator = new TrustlistValidator602(
+        TrustlistValidatorConfig.of(TrustlistType602.WALLET_PROVIDERS, listUri, listSigningCertificate))) {
     boolean trustedWalletProvider = validator.validate(attestationSignerCertificate, TrustlistService.ISSUANCE);
     boolean trustedStatusListSigner = validator.validate(statusListSignerCertificate, TrustlistService.REVOCATION);
 }
@@ -43,7 +46,7 @@ status lists.
 
 ## ETSI TS 119 612 XML
 
-`Trustlist612Config` and `Etsi612Client` validate a standalone signed Trusted List. The signing
+`Trustlist612Config` and `TrustlistValidator612` validate a standalone signed Trusted List. The signing
 certificate is configured independently of the downloaded list. This client supports EAA issuance
 services with recognised status:
 
@@ -54,15 +57,20 @@ Trustlist612Config config = new Trustlist612Config(
         null,
         null);
 
-try (Etsi612Client validator = new Etsi612Client(config)) {
-    boolean trusted = validator.validate(certificateChain, TrustlistService.ISSUANCE);
+try (TrustlistValidator612 validator = new TrustlistValidator612(config)) {
+    boolean trusted = validator.validate(certificate);
 }
 ```
 
 The client rejects redirects, bounds XML downloads to 32 MiB, checks the XML signature against the
-configured signer, validates the Trusted List schema and freshness, and uses the shared certificate
-chain validation implementation. Only `TrustlistService.ISSUANCE` is supported for 612 lists.
+configured signer, and validates the Trusted List schema and freshness. The list must use the EAA
+profile's `EUgeneric` TSL type and `EUappropriate` status determination approach. Only EAA issuance
+services are supported for 612 lists.
 This API validates a standalone list; LOTL discovery and synchronization are not implemented here.
+
+For certificate chains, use `Etsi602Client.validate(chain, service)` or
+`Etsi612Client.validate(chain)` directly. Supply a non-empty list starting with the leaf
+certificate, followed by any intermediate certificates.
 
 ## Results and limitations
 

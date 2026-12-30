@@ -10,7 +10,7 @@ import io.ktor.client.engine.java.Java
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.runBlocking
 import net.eidas2sandkasse.trustlist.Trustlist612Config
-import net.eidas2sandkasse.trustlist.TrustlistService
+import net.eidas2sandkasse.trustlist.TrustlistType612
 import java.security.cert.TrustAnchor
 import java.security.cert.X509Certificate
 import java.time.Clock
@@ -23,7 +23,7 @@ class Etsi612Client @JvmOverloads constructor(
     private val config: Trustlist612Config,
     engine: HttpClientEngine = Java.create(),
     private val clock: Clock = Clock.systemUTC(),
-) : TrustlistClient {
+) : AutoCloseable {
     private val httpClient = HttpClient(engine) {
         followRedirects = false
         install(HttpTimeout) {
@@ -32,14 +32,24 @@ class Etsi612Client @JvmOverloads constructor(
         }
     }
 
-    override fun validate(chain: List<X509Certificate>, service: TrustlistService): Boolean = runBlocking {
-        check(service == TrustlistService.ISSUANCE) { "Only EAA issuance is supported for 612 lists" }
+    fun validate(chain: List<X509Certificate>): Boolean = runBlocking {
         val bytes = httpClient.downloadXml(config.uri())
         val root = verifyXml(bytes, config.listSigningCertificate(), setOf("TrustServiceStatusList" to TSL_NAMESPACE))
         TrustedListUtils.getInstance().schema.newValidator().apply {
             setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "")
             setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
         }.validate(DOMSource(root.ownerDocument))
+        val scheme = root.getElementsByTagNameNS(TSL_NAMESPACE, "SchemeInformation").item(0)
+        val schemeElements = scheme.childNodes
+        fun schemeValue(name: String): String? = (0 until schemeElements.length)
+            .map { schemeElements.item(it) }
+            .firstOrNull { it.namespaceURI == TSL_NAMESPACE && it.localName == name }
+            ?.textContent?.trim()
+        val listType = TrustlistType612.EAA
+        check(schemeValue("TSLType") == listType.tslType()) { "Unsupported $listType list TSL type" }
+        check(schemeValue("StatusDeterminationApproach") == listType.statusDeterminationApproach()) {
+            "Unsupported $listType list status determination approach"
+        }
         rejectCriticalExtensions(root, TSL_NAMESPACE)
         val dateFactory = DatatypeFactory.newInstance()
         for (name in listOf("ListIssueDateTime", "dateTime", "StatusStartingTime")) {

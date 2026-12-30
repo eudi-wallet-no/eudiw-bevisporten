@@ -6,7 +6,7 @@ import java.util.Objects;
 
 import net.eidas2sandkasse.trustlist.etsi.Etsi612Client;
 
-public class TrustlistValidator612 {
+public class TrustlistValidator612 implements AutoCloseable{
 
     private final Etsi612Client client;
 
@@ -17,23 +17,27 @@ public class TrustlistValidator612 {
     /**
      * @throws TrustlistException when the list cannot be loaded or verified
      */
-    public boolean validate(X509Certificate certificate, TrustlistService service) {
-        return validate(List.of(TrustlistException.requireNonNull(certificate, "Certificate is required")), service);
+    public boolean validate(X509Certificate certificate) {
+        return validate(List.of(TrustlistException.requireNonNull(certificate, "Certificate is required")));
     }
 
     /**
      * The chain must start with the leaf certificate and contain any intermediate certificates.
      * @throws TrustlistException when the list cannot be loaded or verified
      */
-    protected boolean validate(List<X509Certificate> chain, TrustlistService service) {
-        TrustlistException.requireNonNull(service, "Service is required");
+    protected boolean validate(List<X509Certificate> chain) {
         if (chain == null || chain.isEmpty() || chain.stream().anyMatch(Objects::isNull)) {
             throw new TrustlistException("A non-empty certificate chain is required");
         }
         try {
-            return client.validate(List.copyOf(chain), service);
+            return client.validate(List.copyOf(chain));
         } catch (Exception e) {
             throw new TrustlistException("Could not validate certificate against trust list", e);
         }
+    }
+
+    @Override
+    public void close() {
+        client.close();
     }
 }
