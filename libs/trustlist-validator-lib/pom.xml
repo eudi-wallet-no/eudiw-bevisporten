@@ -14,6 +14,7 @@
         <ktor.version>3.6.3</ktor.version>
         <bouncycastle.bcprov.version>1.87</bouncycastle.bcprov.version>
         <bouncycastle.bcpkix.version>1.87</bouncycastle.bcpkix.version>
+        <dss.version>6.5</dss.version>
     </properties>
 
     <dependencies>
@@ -21,6 +22,16 @@
             <groupId>eu.europa.ec.eudi</groupId>
             <artifactId>etsi-119602-consultation-jvm</artifactId>
             <version>${etsi.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>eu.europa.ec.eudi</groupId>
+            <artifactId>etsi-1196x2-consultation-dss-jvm</artifactId>
+            <version>${etsi.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>eu.europa.ec.joinup.sd-dss</groupId>
+            <artifactId>dss-utils-apache-commons</artifactId>
+            <version>${dss.version}</version>
         </dependency>
         <dependency>
             <groupId>io.ktor</groupId>

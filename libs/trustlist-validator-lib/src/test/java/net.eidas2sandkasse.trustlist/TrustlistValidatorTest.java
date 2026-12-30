@@ -29,7 +29,7 @@ class TrustlistValidatorTest {
     @Test
     @DisplayName("When the configuration is missing, then rejection is expected")
     void rejectsMissingConfig() {
-        assertThrows(TrustlistException.class, () -> new TrustlistValidator(null));
+        assertThrows(TrustlistException.class, () -> new TrustlistValidator602(null));
     }
 
     @Test
@@ -37,9 +37,9 @@ class TrustlistValidatorTest {
     void rejectsInvalidConfig() throws Exception {
         X509Certificate certificate = selfSignedCertificate();
         assertThrows(TrustlistException.class, () -> TrustlistValidatorConfig.of(null, LIST_URI, certificate));
-        assertThrows(TrustlistException.class, () -> TrustlistValidatorConfig.of(TrustlistType.PID_PROVIDERS, LIST_URI, null));
-        assertThrows(TrustlistException.class, () -> TrustlistValidatorConfig.of(TrustlistType.PID_PROVIDERS, URI.create("http://lote.junit.eidas2sandkasse.dev"), certificate));
-        assertThrows(TrustlistException.class, () -> TrustlistValidatorConfig.of(TrustlistType.PID_PROVIDERS, null, certificate));
+        assertThrows(TrustlistException.class, () -> TrustlistValidatorConfig.of(TrustlistType602.PID_PROVIDERS, LIST_URI, null));
+        assertThrows(TrustlistException.class, () -> TrustlistValidatorConfig.of(TrustlistType602.PID_PROVIDERS, URI.create("http://lote.junit.eidas2sandkasse.dev"), certificate));
+        assertThrows(TrustlistException.class, () -> TrustlistValidatorConfig.of(TrustlistType602.PID_PROVIDERS, null, certificate));
     }
 
     @Test
@@ -62,7 +62,7 @@ class TrustlistValidatorTest {
     @DisplayName("When the chain is empty, then rejection is expected")
     void rejectsEmptyChain() throws Exception {
         X509Certificate certificate = selfSignedCertificate();
-        try (var validator = new TrustlistValidator(TrustlistValidatorConfig.of(TrustlistType.PID_PROVIDERS, LIST_URI, certificate))) {
+        try (var validator = new TrustlistValidator602(TrustlistValidatorConfig.of(TrustlistType602.PID_PROVIDERS, LIST_URI, certificate))) {
             assertThrows(TrustlistException.class, () -> validator.validate(List.of(), TrustlistService.ISSUANCE));
             assertThrows(TrustlistException.class, () -> validator.validate((X509Certificate) null, TrustlistService.ISSUANCE));
             assertThrows(TrustlistException.class, () -> validator.validate(certificate, null));

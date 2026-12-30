@@ -5,7 +5,7 @@ import eu.europa.ec.eudi.etsi119602.datamodel.ETSI19602;
 /**
  * The ETSI TS 119 602 list profile a validator accepts.
  */
-public enum TrustlistType {
+public enum TrustlistType602 {
 
     PID_PROVIDERS(
             ETSI19602.EU_PID_PROVIDERS_LOTE,
@@ -24,7 +24,7 @@ public enum TrustlistType {
     private final String issuanceServiceType;
     private final String revocationServiceType;
 
-    TrustlistType(String loteType, String statusDeterminationApproach, String issuanceServiceType, String revocationServiceType) {
+    TrustlistType602(String loteType, String statusDeterminationApproach, String issuanceServiceType, String revocationServiceType) {
         this.loteType = loteType;
         this.statusDeterminationApproach = statusDeterminationApproach;
         this.issuanceServiceType = issuanceServiceType;
