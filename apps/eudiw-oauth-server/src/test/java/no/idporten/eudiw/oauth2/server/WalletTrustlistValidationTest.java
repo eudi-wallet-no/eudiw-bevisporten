@@ -25,7 +25,7 @@ import static org.mockito.Mockito.*;
 class WalletTrustlistValidationTest {
 
     @Mock
-    private TrustlistValidator walletProviderLoteValidator;
+    private TrustlistValidator602 walletProviderLoteValidator;
 
     @Mock
     private TokenStatusListValidator tokenStatusListValidator;

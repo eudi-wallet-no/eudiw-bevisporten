@@ -1,7 +1,7 @@
 package no.idporten.eudiw.verifier.trustlist;
 
-import net.eidas2sandkasse.trustlist.TrustlistType;
-import net.eidas2sandkasse.trustlist.TrustlistValidator;
+import net.eidas2sandkasse.trustlist.TrustlistType602;
+import net.eidas2sandkasse.trustlist.TrustlistValidator602;
 import no.idporten.eudiw.verifier.testdata.Certificates;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -51,7 +51,7 @@ class TrustlistConfigurationTest {
                     TrustlistsProperties properties = context.getBean(TrustlistsProperties.class);
                     TrustlistValidators validators = context.getBean(TrustlistValidators.class);
                     assertAll(
-                            () -> assertEquals(TrustlistType.PID_PROVIDERS, properties.trustlistValidators().get("first").listType()),
+                            () -> assertEquals(TrustlistType602.PID_PROVIDERS, properties.trustlistValidators().get("first").listType()),
                             () -> assertEquals(new X509CertificateConverter().convert(PEM),
                                     properties.trustlistValidators().get("first").listSigningCertificate()),
                             () -> assertNotSame(validators.get("first"), validators.get("second")),
@@ -105,7 +105,7 @@ class TrustlistConfigurationTest {
                 "trustlists.trustlist-validators.second.list-signing-certificate=" + PEM)
                 .run(context -> {
                     TrustlistsProperties properties = context.getBean(TrustlistsProperties.class);
-                    try (MockedConstruction<TrustlistValidator> mocks = Mockito.mockConstruction(TrustlistValidator.class)) {
+                    try (MockedConstruction<TrustlistValidator602> mocks = Mockito.mockConstruction(TrustlistValidator602.class)) {
                         TrustlistValidators validators = new TrustlistValidators(properties);
                         validators.close();
                         assertEquals(2, mocks.constructed().size());
@@ -122,7 +122,7 @@ class TrustlistConfigurationTest {
                 "trustlists.trustlist-validators.second.list-signing-certificate=" + PEM)
                 .run(context -> {
                     TrustlistsProperties properties = context.getBean(TrustlistsProperties.class);
-                    try (MockedConstruction<TrustlistValidator> mocks = Mockito.mockConstruction(TrustlistValidator.class,
+                    try (MockedConstruction<TrustlistValidator602> mocks = Mockito.mockConstruction(TrustlistValidator602.class,
                             (mock, construction) -> {
                                 if (construction.getCount() == 2) {
                                     throw new IllegalStateException("Cannot create validator");

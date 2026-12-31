@@ -6,7 +6,7 @@ import net.eidas2sandkasse.tsl.TokenStatus;
 import net.eidas2sandkasse.tsl.TokenStatusListException;
 import net.eidas2sandkasse.trustlist.TrustlistException;
 import net.eidas2sandkasse.trustlist.TrustlistService;
-import net.eidas2sandkasse.trustlist.TrustlistValidator;
+import net.eidas2sandkasse.trustlist.TrustlistValidator602;
 import no.idporten.eudiw.oauth2.server.protocol.*;
 import no.idporten.eudiw.oauth2.server.client.ClientMetadata;
 import no.idporten.eudiw.oauth2.server.config.OAuth2ServerConfiguration;
@@ -83,7 +83,7 @@ public class OpenID4VCIAuthorizationServer extends OAuth2AuthorizationServerBase
      * Skipped when no wallet trust list is configured.
      */
     void validateCertificate(X509Certificate certificate, TrustlistService service, String errorDescription) {
-        TrustlistValidator walletProviderLoteValidator = getConfiguration().getWalletProviderLoteValidator();
+        TrustlistValidator602 walletProviderLoteValidator = getConfiguration().getWalletProviderLoteValidator();
         if (walletProviderLoteValidator == null) {
             return;
         }
