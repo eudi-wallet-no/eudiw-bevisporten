@@ -3,8 +3,8 @@ package no.idporten.eudiw.verifier.trustlist;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import net.eidas2sandkasse.trustlist.TrustlistException;
-import net.eidas2sandkasse.trustlist.TrustlistValidator;
-import net.eidas2sandkasse.trustlist.TrustlistType;
+import net.eidas2sandkasse.trustlist.TrustlistValidator602;
+import net.eidas2sandkasse.trustlist.TrustlistType602;
 import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
@@ -16,7 +16,7 @@ import java.security.cert.X509Certificate;
 @Component
 public class TrustlistValidators {
 
-    private final Map<String, TrustlistValidator> validators;
+    private final Map<String, TrustlistValidator602> validators;
     private final List<String> pidValidators;
 
     public TrustlistValidators(TrustlistsProperties properties) {
@@ -31,16 +31,16 @@ public class TrustlistValidators {
             if (config == null) {
                 throw new IllegalStateException("Unknown trustlist: " + name);
             }
-            if (config.listType() != TrustlistType.PID_PROVIDERS) {
+            if (config.listType() != TrustlistType602.PID_PROVIDERS) {
                 throw new IllegalStateException("Invalid PID trustlist: " + name);
             }
         }
         pidValidators = List.copyOf(properties.pidValidators());
 
-        Map<String, TrustlistValidator> created = new LinkedHashMap<>();
+        Map<String, TrustlistValidator602> created = new LinkedHashMap<>();
         try {
             properties.trustlistValidators().forEach((name, config) ->
-                    created.put(name, new TrustlistValidator(config)));
+                    created.put(name, new TrustlistValidator602(config)));
         } catch (RuntimeException e) {
             try {
                 closeValidators(created);
@@ -52,7 +52,7 @@ public class TrustlistValidators {
         validators = Map.copyOf(created);
     }
 
-    public TrustlistValidator get(String name) {
+    public TrustlistValidator602 get(String name) {
         TrustlistValidator validator = validators.get(name);
         if (validator == null) {
             throw new IllegalArgumentException("No validator configured for trustlist: " + name);
@@ -79,9 +79,9 @@ public class TrustlistValidators {
         closeValidators(validators);
     }
 
-    private static void closeValidators(Map<String, TrustlistValidator> validators) {
+    private static void closeValidators(Map<String, TrustlistValidator602> validators) {
         RuntimeException failure = null;
-        for (TrustlistValidator validator : validators.values()) {
+        for (TrustlistValidator602 validator : validators.values()) {
             try {
                 validator.close();
             } catch (RuntimeException e) {

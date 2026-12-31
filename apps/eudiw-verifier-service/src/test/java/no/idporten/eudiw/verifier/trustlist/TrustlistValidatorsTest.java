@@ -1,8 +1,8 @@
 package no.idporten.eudiw.verifier.trustlist;
 
-import net.eidas2sandkasse.trustlist.TrustlistType;
+import net.eidas2sandkasse.trustlist.TrustlistType602;
 import net.eidas2sandkasse.trustlist.TrustlistException;
-import net.eidas2sandkasse.trustlist.TrustlistValidator;
+import net.eidas2sandkasse.trustlist.TrustlistValidator602;
 import net.eidas2sandkasse.trustlist.TrustlistValidatorConfig;
 import no.idporten.eudiw.verifier.testdata.Certificates;
 import org.junit.jupiter.api.DisplayName;
@@ -40,7 +40,7 @@ class TrustlistValidatorsTest {
     }
 
     private TrustlistValidatorConfig config(String name) {
-        return TrustlistValidatorConfig.of(TrustlistType.PID_PROVIDERS,
+        return TrustlistValidatorConfig.of(TrustlistType602.PID_PROVIDERS,
                 URI.create("https://example.test/" + name),
                 TrustlistValidatorConfig.certificateFromPem(PEM));
     }
@@ -48,7 +48,7 @@ class TrustlistValidatorsTest {
     @Test
     @DisplayName("When multiple lists are configured, then each validator is reused and closed")
     void createsAndClosesValidators() {
-        try (MockedConstruction<TrustlistValidator> mocks = Mockito.mockConstruction(TrustlistValidator.class)) {
+        try (MockedConstruction<TrustlistValidator602> mocks = Mockito.mockConstruction(TrustlistValidator602.class)) {
             TrustlistValidators validators = new TrustlistValidators(properties());
             assertNotSame(validators.get("first"), validators.get("second"));
             assertSame(validators.get("first"), validators.get("first"));
@@ -62,7 +62,7 @@ class TrustlistValidatorsTest {
     @Test
     @DisplayName("When creating a validator fails, then previously created validators are closed")
     void closesValidatorsAfterConstructionFailure() {
-        try (MockedConstruction<TrustlistValidator> mocks = Mockito.mockConstruction(TrustlistValidator.class,
+        try (MockedConstruction<TrustlistValidator602> mocks = Mockito.mockConstruction(TrustlistValidator602.class,
                 (mock, construction) -> {
                     if (construction.getCount() == 2) {
                         throw new IllegalStateException("Cannot create validator");
@@ -89,11 +89,11 @@ class TrustlistValidatorsTest {
         X509Certificate certificate = Mockito.mock(X509Certificate.class);
         ParseException cause = new ParseException("Malformed trustlist", 0);
         TrustlistException failure = new TrustlistException("Could not validate certificate against trust list", cause);
-        try (MockedConstruction<TrustlistValidator> mocks = Mockito.mockConstruction(TrustlistValidator.class)) {
+        try (MockedConstruction<TrustlistValidator602> mocks = Mockito.mockConstruction(TrustlistValidator602.class)) {
             TrustlistValidators validators = new TrustlistValidators(properties());
             try {
-                TrustlistValidator first = validators.get("first");
-                TrustlistValidator second = validators.get("second");
+                TrustlistValidator602 first = validators.get("first");
+                TrustlistValidator602 second = validators.get("second");
                 Mockito.when(first.validate(certificate, net.eidas2sandkasse.trustlist.TrustlistService.ISSUANCE))
                         .thenThrow(failure);
                 Mockito.when(second.validate(certificate, net.eidas2sandkasse.trustlist.TrustlistService.ISSUANCE))
